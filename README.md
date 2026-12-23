@@ -1,36 +1,24 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Campus Connect
 
-## Getting Started
+A full-stack student community platform built for VIT students featuring a real-time feed, campus marketplace, collaborator finder, study notes repository, events tracker, and live chat.
 
-First, run the development server:
+**Live Demo:** https://campus-connect-web-livid.vercel.app
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+### Demo Account (for reviewers)
+- **Email:** `demo@vitstudent.ac.in` *(replace with the exact demo email you created)*
+- **Password:** `CampusDemo@2026` *(replace with your demo password)*
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+> **Note:** New account signups are restricted to `@vitstudent.ac.in` / `@vit.ac.in` emails. Use the demo credentials above to explore the platform without a VIT email.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Features
+- **Campus Feed** — Create posts, like (synced via PostgreSQL trigger), and engage with campus updates.
+- **Marketplace** — Buy and sell items with category filtering and listing management.
+- **Events Tracker** — Discover upcoming campus events with timezone-accurate scheduling.
+- **Collaborator Finder** — Connect with students by skills and interests for hackathons and projects.
+- **Study Notes** — Upload and browse subject-wise study materials.
+- **Real-Time Chat** — One-on-one messaging powered by Supabase Realtime.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Tech Stack
+- **Frontend:** Next.js 16 (App Router, Turbopack), React, TypeScript, Tailwind CSS
+- **Backend & Database:** Supabase (PostgreSQL, Auth, Realtime, Row Level Security)
+- **Deployment:** Vercel
