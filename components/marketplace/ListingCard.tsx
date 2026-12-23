@@ -29,7 +29,7 @@ export function ListingCard({ listing, currentUserId, onDeleteSuccess, onUpdateS
   const handleDelete = async (e: React.MouseEvent) => {
     e.preventDefault()
     if (!confirm('Are you sure you want to delete this listing?')) return
-    
+
     setIsDeleting(true)
     try {
       if (listing.image_url) {
@@ -69,14 +69,11 @@ export function ListingCard({ listing, currentUserId, onDeleteSuccess, onUpdateS
         .from('marketplace_listings')
         .update({ status: 'sold' })
         .eq('id', listing.id)
-        .select(`
-          *,
-          profiles:user_id (id, full_name, avatar_url, verified)
-        `)
+        .select(`*, profiles:user_id (id, full_name, avatar_url, verified)`)
         .single()
-        
+
       if (error) throw error
-      
+
       const updatedListing = {
         ...data,
         profiles: Array.isArray(data.profiles) ? data.profiles[0] : data.profiles
@@ -96,109 +93,101 @@ export function ListingCard({ listing, currentUserId, onDeleteSuccess, onUpdateS
   }
 
   return (
-    <Link href={`/marketplace/${listing.id}`} className="group block">
-      <div className="bg-neutral-900/40 backdrop-blur-xl border border-white/10 rounded-2xl overflow-hidden shadow-xl hover:border-white/20 hover:bg-neutral-900/60 transition-all h-full flex flex-col relative">
-        
-        {/* Status Overlay */}
+    <Link href={`/marketplace/${listing.id}`} style={{ textDecoration: 'none', display: 'block' }}>
+      <div
+        style={{ position: 'relative', border: '1px solid var(--notion-border)', borderRadius: '8px', overflow: 'hidden', background: '#fff' }}
+        onMouseEnter={e => (e.currentTarget as HTMLElement).style.opacity = '0.95'}
+        onMouseLeave={e => (e.currentTarget as HTMLElement).style.opacity = '1'}
+      >
+        {/* Sold Overlay */}
         {listing.status === 'sold' && (
-          <div className="absolute inset-0 bg-neutral-950/60 backdrop-blur-[2px] z-10 flex items-center justify-center">
-            <span className="px-4 py-2 bg-neutral-900 border border-neutral-700 rounded-full text-neutral-300 font-bold uppercase tracking-widest shadow-2xl rotate-[-15deg]">
-              Sold
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,255,255,0.7)', zIndex: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+            <span style={{ padding: '4px 12px', border: '1px solid var(--notion-border-strong)', borderRadius: '4px', fontSize: '12px', fontWeight: 700, letterSpacing: '0.1em', color: 'var(--notion-text-secondary)', background: '#fff', transform: 'rotate(-10deg)', display: 'inline-block' }}>
+              SOLD
             </span>
           </div>
         )}
 
         {/* Image */}
-        <div className="relative aspect-[4/3] bg-neutral-950 border-b border-white/10 flex items-center justify-center overflow-hidden">
+        <div
+          style={{
+            aspectRatio: '4 / 3',
+            background: 'var(--notion-bg-secondary)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            position: 'relative',
+          }}
+        >
           {listing.image_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img 
-              src={listing.image_url} 
-              alt={listing.title} 
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            <img
+              src={listing.image_url}
+              alt={listing.title}
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
           ) : (
-            <span className="text-neutral-600 text-sm">No Image</span>
+            <span style={{ fontSize: '13px', color: 'var(--notion-text-tertiary)' }}>No Image</span>
           )}
-          <div className="absolute top-3 left-3 px-2 py-1 bg-black/50 backdrop-blur-md rounded-lg text-xs font-semibold text-white border border-white/10 shadow-sm">
+          {/* Category badge */}
+          <div style={{ position: 'absolute', top: '8px', left: '8px', padding: '2px 8px', background: 'rgba(255,255,255,0.9)', border: '1px solid var(--notion-border)', borderRadius: '4px', fontSize: '11px', fontWeight: 500, color: 'var(--notion-text-secondary)' }}>
             {listing.category}
           </div>
         </div>
 
         {/* Content */}
-        <div className="p-4 flex-1 flex flex-col">
-          <div className="flex justify-between items-start gap-2 mb-2">
-            <h3 className="font-bold text-lg text-white line-clamp-2 leading-tight group-hover:text-indigo-400 transition-colors">
-              {listing.title}
-            </h3>
-            <div className="flex items-center text-emerald-400 font-bold bg-emerald-500/10 px-2 py-1 rounded-lg border border-emerald-500/20 shrink-0">
-              <IndianRupee className="w-3.5 h-3.5" />
-              <span>{listing.price.toLocaleString('en-IN')}</span>
-            </div>
+        <div style={{ padding: '12px' }}>
+          <h3 style={{ fontSize: '14px', fontWeight: 500, color: 'var(--notion-text-primary)', margin: '0 0 4px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const }}>
+            {listing.title}
+          </h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '4px' }}>
+            <IndianRupee style={{ width: '13px', height: '13px', color: 'var(--notion-text-secondary)' }} />
+            <span style={{ fontSize: '14px', color: 'var(--notion-text-secondary)' }}>{listing.price.toLocaleString('en-IN')}</span>
           </div>
-          
-          <p className="text-sm text-neutral-400 line-clamp-2 mb-4 flex-1">
-            {listing.description}
-          </p>
-          
-          <div className="flex items-center justify-between mt-auto pt-4 border-t border-white/5">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-6 h-6 rounded-md bg-gradient-to-br from-indigo-500/20 to-purple-500/20 flex items-center justify-center shrink-0 border border-white/10">
-                {author?.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={author.avatar_url} alt="" className="w-full h-full object-cover rounded-md" />
-                ) : (
-                  <span className="text-[10px] text-indigo-300 font-bold">{authorName.charAt(0)}</span>
-                )}
-              </div>
-              <div className="min-w-0 flex items-center gap-1">
-                <span className="text-xs font-medium text-neutral-300 truncate">{authorName}</span>
-                {isVerified && <CheckCircle2 className="w-3 h-3 text-sky-400 shrink-0" />}
-              </div>
-            </div>
-            
-            <span className="text-[10px] text-neutral-500 shrink-0 ml-2">
-              {formatRelativeTime(listing.created_at)}
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <span style={{ fontSize: '12px', color: 'var(--notion-text-tertiary)' }}>{authorName}</span>
+            {isVerified && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '1px 6px', background: 'var(--notion-blue-light)', color: 'var(--notion-blue)', borderRadius: '99px', fontSize: '11px', fontWeight: 500 }}>
+                <CheckCircle2 style={{ width: '10px', height: '10px' }} />
+                VITian
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Actions for Owner */}
+        {/* Owner actions */}
         {isOwner && listing.status === 'available' && (
-          <div className="absolute top-3 right-3 flex items-center gap-1.5 z-20">
+          <div style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '4px', zIndex: 10 }}>
             <button
               onClick={handleMarkAsSold}
               disabled={isUpdating}
-              className="p-1.5 bg-neutral-900/80 hover:bg-emerald-500 text-white rounded-lg backdrop-blur-md border border-white/20 transition-all shadow-lg flex items-center justify-center group/btn"
               title="Mark as Sold"
+              style={{ width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,0.9)', border: '1px solid var(--notion-border)', borderRadius: '4px', cursor: 'pointer' }}
             >
-              {isUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckSquare className="w-4 h-4 group-hover/btn:scale-110 transition-transform" />}
+              {isUpdating ? <Loader2 style={{ width: '13px', height: '13px', animation: 'spin 1s linear infinite' }} /> : <CheckSquare style={{ width: '13px', height: '13px', color: 'var(--notion-text-secondary)' }} />}
             </button>
             <button
               onClick={handleDelete}
               disabled={isDeleting}
-              className="p-1.5 bg-neutral-900/80 hover:bg-red-500 text-white rounded-lg backdrop-blur-md border border-white/20 transition-all shadow-lg flex items-center justify-center group/btn"
               title="Delete Listing"
+              style={{ width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,0.9)', border: '1px solid var(--notion-border)', borderRadius: '4px', cursor: 'pointer' }}
             >
-              {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4 group-hover/btn:scale-110 transition-transform" />}
+              {isDeleting ? <Loader2 style={{ width: '13px', height: '13px', animation: 'spin 1s linear infinite' }} /> : <Trash2 style={{ width: '13px', height: '13px', color: 'var(--notion-red)' }} />}
             </button>
           </div>
         )}
-        
-        {/* Actions for Owner when Sold */}
         {isOwner && listing.status === 'sold' && (
-          <div className="absolute top-3 right-3 flex items-center gap-1.5 z-20">
+          <div style={{ position: 'absolute', top: '8px', right: '8px', zIndex: 10 }}>
             <button
               onClick={handleDelete}
               disabled={isDeleting}
-              className="p-1.5 bg-neutral-900 hover:bg-red-500 text-neutral-300 hover:text-white rounded-lg border border-neutral-700 transition-all shadow-lg flex items-center justify-center"
               title="Delete Listing"
+              style={{ width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,0.9)', border: '1px solid var(--notion-border)', borderRadius: '4px', cursor: 'pointer' }}
             >
-              {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              {isDeleting ? <Loader2 style={{ width: '13px', height: '13px', animation: 'spin 1s linear infinite' }} /> : <Trash2 style={{ width: '13px', height: '13px', color: 'var(--notion-red)' }} />}
             </button>
           </div>
         )}
-
       </div>
     </Link>
   )

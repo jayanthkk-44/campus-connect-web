@@ -1,28 +1,28 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { Send, CheckCircle2, ArrowLeft, Loader2 } from 'lucide-react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { Message, Profile } from '@/lib/types'
-import { formatRelativeTime } from '@/lib/utils'
 
 interface ChatThreadClientProps {
   initialMessages: Message[]
   currentUserId: string
-  otherUser: Profile
+  otherUser: Profile & { email?: string; batch_year?: string | null }
 }
 
 export function ChatThreadClient({ initialMessages, currentUserId, otherUser }: ChatThreadClientProps) {
-  const supabase = createClient()
+  // Performance: memoize supabase client creation
+  const supabase = useMemo(() => createClient(), [])
   const [messages, setMessages] = useState<Message[]>(initialMessages)
   const [newMessage, setNewMessage] = useState('')
   const [isSending, setIsSending] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const [isInputFocused, setIsInputFocused] = useState(false)
 
   const isVerified = otherUser.verified
 
-  // Determine channel name
   const sortedUserIdPair = [currentUserId, otherUser.id].sort().join('-')
   const channelName = `chat:${sortedUserIdPair}`
 
@@ -46,9 +46,8 @@ export function ChatThreadClient({ initialMessages, currentUserId, otherUser }: 
           .from('messages')
           .update({ read: true })
           .in('id', unreadIds)
-        
-        // Optimistically update local state
-        setMessages(prev => prev.map(m => 
+
+        setMessages(prev => prev.map(m =>
           unreadIds.includes(m.id) ? { ...m, read: true } : m
         ))
       }
@@ -62,27 +61,35 @@ export function ChatThreadClient({ initialMessages, currentUserId, otherUser }: 
       .on(
         'postgres_changes',
         {
-          event: '*', // Listen to INSERT and UPDATE
+          event: 'INSERT',
           schema: 'public',
           table: 'messages',
           filter: `receiver_id=eq.${currentUserId}`
         },
         (payload) => {
-          if (payload.eventType === 'INSERT') {
-            const newMsg = payload.new as Message
-            // Only add if it's from the other user in this thread
-            if (newMsg.sender_id === otherUser.id) {
-              setMessages(prev => [...prev, newMsg])
-            }
-          } else if (payload.eventType === 'UPDATE') {
-            const updatedMsg = payload.new as Message
+          const newMsg = payload.new as Message
+          if (newMsg.sender_id === otherUser.id) {
+            setMessages(prev => prev.some(m => m.id === newMsg.id) ? prev : [...prev, newMsg])
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'messages',
+          filter: `sender_id=eq.${currentUserId}`
+        },
+        (payload) => {
+          const updatedMsg = payload.new as Message
+          if (updatedMsg.receiver_id === otherUser.id) {
             setMessages(prev => prev.map(m => m.id === updatedMsg.id ? updatedMsg : m))
           }
         }
       )
       .subscribe()
 
-    // CRITICAL: Cleanup is non-negotiable
     return () => {
       supabase.removeChannel(channel)
     }
@@ -94,11 +101,10 @@ export function ChatThreadClient({ initialMessages, currentUserId, otherUser }: 
 
     setIsSending(true)
     const contentToSend = newMessage.trim()
-    setNewMessage('') // clear immediately for better UX
+    setNewMessage('')
+    const tempId = `temp-${Date.now()}`
 
     try {
-      // Optimistic append
-      const tempId = `temp-${Date.now()}`
       const optimisticMsg: Message = {
         id: tempId,
         sender_id: currentUserId,
@@ -120,63 +126,113 @@ export function ChatThreadClient({ initialMessages, currentUserId, otherUser }: 
         .single()
 
       if (error) throw error
-
-      // Replace optimistic with real
       setMessages(prev => prev.map(m => m.id === tempId ? data : m))
     } catch (err) {
       console.error('Send error:', err)
       alert('Failed to send message')
-      // Remove optimistic message on failure
-      setMessages(prev => prev.filter(m => m.content !== contentToSend || m.sender_id !== currentUserId))
-      setNewMessage(contentToSend) // restore draft
+      setMessages(prev => prev.filter(m => m.id !== tempId))
+      setNewMessage(contentToSend)
     } finally {
       setIsSending(false)
     }
   }
 
-  // Calculate day dividers (simplified)
   let lastDay = ''
+  const initials = (otherUser.full_name || 'A')
+    .split(' ')
+    .map(n => n[0])
+    .join('')
+    .substring(0, 2)
+    .toUpperCase()
+
+  const secondaryLineParts: string[] = []
+  if (otherUser.branch) secondaryLineParts.push(otherUser.branch)
+    const batchOrGrad = otherUser.batch_year
+  if (batchOrGrad) secondaryLineParts.push(batchOrGrad)
+  const secondaryLine = secondaryLineParts.length > 0 ? secondaryLineParts.join(' · ') : (otherUser.email || 'VIT Student')
 
   return (
-    <div className="flex-1 flex flex-col h-full relative">
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
       {/* Header */}
-      <div className="shrink-0 p-4 border-b border-white/5 bg-neutral-900/40 backdrop-blur-md flex items-center gap-4 z-10">
-        <Link href="/chat" className="p-2 -ml-2 rounded-full hover:bg-white/5 text-neutral-400 hover:text-white transition-colors">
-          <ArrowLeft className="w-5 h-5" />
+      <div
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          flexShrink: 0,
+          padding: '12px 16px',
+          borderBottom: '1px solid #d8d8d5',
+          background: '#ffffff',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+        }}
+      >
+        <Link
+          href="/chat"
+          style={{ padding: '4px', borderRadius: '6px', border: 'none', background: 'transparent', cursor: 'pointer', color: '#787774', textDecoration: 'none', display: 'flex', alignItems: 'center' }}
+          onMouseEnter={e => (e.currentTarget as HTMLElement).style.color = '#37352f'}
+          onMouseLeave={e => (e.currentTarget as HTMLElement).style.color = '#787774'}
+        >
+          <ArrowLeft style={{ width: '20px', height: '20px' }} />
         </Link>
-        <Link href={`/profile/${otherUser.id}`} className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 flex items-center justify-center shrink-0 border border-white/10 overflow-hidden">
-            {otherUser.avatar_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={otherUser.avatar_url} alt="" className="w-full h-full object-cover" />
-            ) : (
-              <span className="text-sm font-bold text-indigo-300">
-                {(otherUser.full_name || 'A').charAt(0).toUpperCase()}
-              </span>
-            )}
+        <div
+          style={{
+            width: '40px', height: '40px', borderRadius: '50%',
+            background: '#f7f7f5',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: '13px', fontWeight: 700, color: '#787774',
+            overflow: 'hidden', flexShrink: 0, border: '1px solid #e9e9e7',
+          }}
+        >
+          {otherUser.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={otherUser.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ) : (
+            initials
+          )}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ fontSize: '15px', fontWeight: 600, color: '#37352f', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {otherUser.full_name || 'Anonymous User'}
+            </span>
+            {isVerified && <CheckCircle2 style={{ width: '14px', height: '14px', color: '#2383e2', flexShrink: 0 }} />}
           </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h2 className="font-bold text-white group-hover:text-indigo-400 transition-colors">{otherUser.full_name || 'Anonymous User'}</h2>
-              {isVerified && <CheckCircle2 className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
-            </div>
-            <p className="text-xs text-neutral-500">{otherUser.branch || 'VIT Student'}</p>
-          </div>
+          <p style={{ fontSize: '13px', color: '#787774', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {secondaryLine}
+          </p>
+        </div>
+        <Link 
+          href={`/profile/${otherUser.id}`} 
+          style={{ fontSize: '14px', color: '#2383e2', textDecoration: 'none', fontWeight: 500 }}
+        >
+          View Profile
         </Link>
       </div>
 
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 custom-scrollbar">
+      <div
+        className="custom-scrollbar"
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: '24px 16px',
+          display: 'flex',
+          flexDirection: 'column',
+          background: '#ffffff',
+        }}
+      >
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center opacity-50">
-            <span className="text-neutral-400 text-sm">Send a message to start the conversation</span>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <span style={{ fontSize: '14px', color: '#787774' }}>Send a message to start the conversation.</span>
           </div>
         ) : (
-          messages.map((msg, i) => {
+          messages.map((msg) => {
             const isMe = msg.sender_id === currentUserId
             const date = new Date(msg.created_at)
             const dayStr = date.toLocaleDateString()
-            
+
             let showDayDivider = false
             if (dayStr !== lastDay) {
               showDayDivider = true
@@ -186,32 +242,42 @@ export function ChatThreadClient({ initialMessages, currentUserId, otherUser }: 
             return (
               <React.Fragment key={msg.id}>
                 {showDayDivider && (
-                  <div className="flex justify-center my-6">
-                    <span className="px-3 py-1 bg-white/5 rounded-full text-[10px] font-bold uppercase tracking-widest text-neutral-500">
+                  <div style={{ display: 'flex', justifyContent: 'center', margin: '16px 0' }}>
+                    <span
+                      style={{
+                        padding: '4px 12px',
+                        border: '1px solid #e9e9e7',
+                        borderRadius: '9999px',
+                        fontSize: '11px',
+                        color: '#787774',
+                        background: '#f7f7f5',
+                      }}
+                    >
                       {date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
                     </span>
                   </div>
                 )}
-                <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                  <div 
-                    className={`max-w-[85%] sm:max-w-[75%] px-4 py-2.5 rounded-2xl ${
-                      isMe 
-                        ? 'bg-indigo-600 text-white rounded-br-sm' 
-                        : 'bg-neutral-800 text-neutral-200 border border-white/5 rounded-bl-sm'
-                    }`}
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: isMe ? 'flex-end' : 'flex-start', marginBottom: '12px' }}>
+                  <div
+                    style={{
+                      maxWidth: '70%',
+                      padding: '10px 14px',
+                      borderRadius: isMe ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                      background: isMe ? '#2383e2' : '#f7f7f5',
+                      color: isMe ? '#ffffff' : '#37352f',
+                      border: isMe ? 'none' : '1px solid #e9e9e7',
+                      fontSize: '15px',
+                      lineHeight: 1.5,
+                      wordBreak: 'break-word',
+                      whiteSpace: 'pre-wrap',
+                    }}
                   >
-                    <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+                    {msg.content}
                   </div>
-                  <div className={`flex items-center gap-1.5 mt-1 text-[10px] ${isMe ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px', fontSize: '11px', color: '#787774' }}>
                     <span>{date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}</span>
                     {isMe && (
-                      <span className="flex items-center">
-                        {msg.read ? (
-                          <CheckCircle2 className="w-3 h-3 text-sky-400" />
-                        ) : (
-                          <CheckCircle2 className="w-3 h-3 text-neutral-600" />
-                        )}
-                      </span>
+                      <CheckCircle2 style={{ width: '12px', height: '12px', color: msg.read ? '#2383e2' : '#787774' }} />
                     )}
                   </div>
                 </div>
@@ -223,22 +289,54 @@ export function ChatThreadClient({ initialMessages, currentUserId, otherUser }: 
       </div>
 
       {/* Input Area */}
-      <div className="shrink-0 p-4 border-t border-white/5 bg-neutral-900/60 backdrop-blur-xl z-10">
-        <form onSubmit={handleSend} className="relative flex items-center">
+      <div
+        style={{
+          position: 'sticky',
+          bottom: 0,
+          zIndex: 10,
+          flexShrink: 0,
+          padding: '12px 16px',
+          borderTop: '1px solid #d8d8d5',
+          background: '#ffffff',
+        }}
+      >
+        <form onSubmit={handleSend} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <input
             type="text"
             value={newMessage}
             onChange={e => setNewMessage(e.target.value)}
             disabled={isSending}
             placeholder="Type a message..."
-            className="w-full bg-neutral-950 border border-white/10 rounded-full pl-5 pr-14 py-3.5 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors disabled:opacity-50"
+            onFocus={() => setIsInputFocused(true)}
+            onBlur={() => setIsInputFocused(false)}
+            style={{
+              flex: 1,
+              padding: '10px 16px',
+              border: `1px solid ${isInputFocused ? '#2383e2' : '#d8d8d5'}`,
+              borderRadius: '9999px',
+              fontSize: '14px',
+              color: '#37352f',
+              background: '#ffffff',
+              outline: 'none',
+              transition: 'border-color 0.2s'
+            }}
           />
           <button
             type="submit"
             disabled={!newMessage.trim() || isSending}
-            className="absolute right-2 p-2 bg-indigo-600 hover:bg-indigo-500 disabled:bg-neutral-800 text-white rounded-full transition-colors disabled:text-neutral-500 flex items-center justify-center shadow-lg"
+            style={{
+              width: '40px', height: '40px',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: !newMessage.trim() || isSending ? '#a5d0f5' : '#2383e2',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '50%',
+              cursor: !newMessage.trim() || isSending ? 'not-allowed' : 'pointer',
+              flexShrink: 0,
+              transition: 'background 0.2s'
+            }}
           >
-            {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 -ml-0.5 mt-0.5" />}
+            {isSending ? <Loader2 style={{ width: '18px', height: '18px', animation: 'spin 1s linear infinite' }} /> : <Send style={{ width: '18px', height: '18px' }} />}
           </button>
         </form>
       </div>

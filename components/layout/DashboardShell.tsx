@@ -1,26 +1,27 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { 
-  GraduationCap, 
-  Rss, 
-  ShoppingBag, 
-  Users, 
-  BookOpen, 
-  Calendar, 
-  MessageSquare, 
-  User, 
-  LogOut, 
-  CheckCircle2, 
-  Menu, 
+import {
+  GraduationCap,
+  Rss,
+  ShoppingBag,
+  Users,
+  BookOpen,
+  Calendar,
+  MessageSquare,
+  User,
+  LogOut,
+  CheckCircle2,
+  Menu,
   X,
-  Flame,
-  Sparkles
+  PanelLeftClose,
+  PanelLeftOpen
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Profile } from '@/lib/types'
+import { useUnreadCount } from '@/hooks/useUnreadCount'
 
 interface DashboardShellProps {
   children: React.ReactNode
@@ -36,13 +37,13 @@ interface DashboardShellProps {
 }
 
 const NAV_ITEMS = [
-  { name: 'Campus Feed', href: '/feed', icon: Rss, description: 'Live campus discussions' },
-  { name: 'Marketplace', href: '/marketplace', icon: ShoppingBag, description: 'Buy & sell on campus' },
-  { name: 'Collaborators', href: '/collaborator', icon: Users, description: 'Find project partners' },
-  { name: 'Notes Hub', href: '/notes', icon: BookOpen, description: 'Share study resources' },
-  { name: 'Events', href: '/events', icon: Calendar, description: 'Workshops & fests' },
-  { name: 'Messages', href: '/chat', icon: MessageSquare, description: 'Direct conversations' },
-  { name: 'Profile', href: '/profile', icon: User, description: 'Account & badges' },
+  { name: 'Campus Feed', href: '/feed', icon: Rss },
+  { name: 'Marketplace', href: '/marketplace', icon: ShoppingBag },
+  { name: 'Collaborators', href: '/collaborator', icon: Users },
+  { name: 'Notes Hub', href: '/notes', icon: BookOpen },
+  { name: 'Events', href: '/events', icon: Calendar },
+  { name: 'Messages', href: '/chat', icon: MessageSquare },
+  { name: 'Profile', href: '/profile', icon: User },
 ]
 
 export function DashboardShell({ children, user, profile }: DashboardShellProps) {
@@ -50,7 +51,26 @@ export function DashboardShell({ children, user, profile }: DashboardShellProps)
   const router = useRouter()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const [hydrated, setHydrated] = useState(false)
+  const [mounted, setMounted] = useState(false)
   const supabase = createClient()
+  const unreadCount = useUnreadCount(user?.id || null)
+
+  useEffect(() => {
+    setMounted(true)
+    const saved = localStorage.getItem('sidebar-collapsed')
+    if (saved === 'true') setCollapsed(true)
+    setHydrated(true)
+  }, [])
+
+  useEffect(() => {
+    if (hydrated) localStorage.setItem('sidebar-collapsed', String(collapsed))
+  }, [collapsed, hydrated])
+
+  const toggleSidebar = () => {
+    setCollapsed(!collapsed)
+  }
 
   const displayName = profile?.full_name || user.user_metadata?.full_name || user.email?.split('@')[0] || 'Student'
   const isVerified = profile?.verified ?? false
@@ -76,33 +96,48 @@ export function DashboardShell({ children, user, profile }: DashboardShellProps)
       .toUpperCase()
   }
 
+  // Prevent flash of expanded sidebar on first render if stored as collapsed
+  // By avoiding transition until mounted, or forcing a width.
+  const sidebarWidth = collapsed ? '64px' : '240px'
+
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col md:flex-row">
+    <div className="min-h-screen flex flex-col md:flex-row" style={{ background: '#ebeae6', color: '#37352f' }}>
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-72 border-r border-white/10 bg-neutral-900/40 backdrop-blur-xl shrink-0 h-screen sticky top-0 z-40">
-        {/* Brand Header */}
-        <div className="p-6 border-b border-white/5 flex items-center justify-between">
-          <Link href="/feed" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 bg-gradient-to-tr from-indigo-600 to-violet-500 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/25 group-hover:scale-105 transition-transform duration-300">
-              <GraduationCap className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <span className="text-lg font-bold tracking-tight bg-gradient-to-r from-white via-neutral-200 to-neutral-400 bg-clip-text text-transparent">
+      <aside
+        className="hidden md:flex flex-col shrink-0 sticky top-0 z-40"
+        style={{ 
+          width: mounted ? sidebarWidth : '240px', 
+          minHeight: '100vh',
+          background: '#ffffff', 
+          borderRight: '1px solid #d8d8d5',
+          transition: mounted ? 'width 200ms ease' : 'none'
+        }}
+      >
+        {/* Brand Header & Toggle */}
+        <div style={{ padding: collapsed ? '16px 8px 8px' : '16px 12px 8px', borderBottom: '1px solid #d8d8d5', display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', flexDirection: collapsed ? 'column' : 'row', gap: collapsed ? '12px' : '0' }}>
+          <Link href="/feed" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none', justifyContent: 'center' }}>
+            <GraduationCap style={{ width: '24px', height: '24px', color: '#37352f', flexShrink: 0 }} />
+            {!collapsed && (
+              <span style={{ fontWeight: 600, fontSize: '15px', color: '#37352f', whiteSpace: 'nowrap' }}>
                 Campus Connect
               </span>
-              <div className="flex items-center gap-1.5 text-[11px] text-indigo-400 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-                VIT Community
-              </div>
-            </div>
+            )}
           </Link>
+          <button
+            onClick={toggleSidebar}
+            style={{
+              width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'transparent', border: 'none', borderRadius: '6px', cursor: 'pointer', color: '#787774', flexShrink: 0
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = '#f7f7f5'; e.currentTarget.style.color = '#37352f' }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#787774' }}
+          >
+            {collapsed ? <PanelLeftOpen style={{ width: '18px', height: '18px' }} /> : <PanelLeftClose style={{ width: '18px', height: '18px' }} />}
+          </button>
         </div>
 
         {/* Navigation Links */}
-        <div className="flex-1 overflow-y-auto px-4 py-6 space-y-1.5 scrollbar-thin">
-          <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-            Navigation
-          </div>
+        <div style={{ padding: '12px 8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon
             const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -110,120 +145,177 @@ export function DashboardShell({ children, user, profile }: DashboardShellProps)
               <Link
                 key={item.href}
                 href={item.href}
-                className={`group flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${
-                  isActive
-                    ? 'bg-gradient-to-r from-indigo-600/90 to-violet-600/80 text-white shadow-lg shadow-indigo-500/20 border border-indigo-400/30'
-                    : 'text-neutral-400 hover:text-white hover:bg-white/5 border border-transparent'
-                }`}
+                title={collapsed ? item.name : undefined}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: collapsed ? '10px' : '8px 12px',
+                  borderRadius: '6px',
+                  fontSize: '14px',
+                  fontWeight: isActive ? 600 : 500,
+                  color: isActive ? '#37352f' : '#787774',
+                  background: isActive ? '#f7f7f5' : 'transparent',
+                  textDecoration: 'none',
+                  transition: 'background 0.1s',
+                  justifyContent: collapsed ? 'center' : 'flex-start'
+                }}
+                onMouseEnter={e => { if (!isActive) e.currentTarget.style.background = '#f7f7f5' }}
+                onMouseLeave={e => { if (!isActive) e.currentTarget.style.background = 'transparent' }}
               >
-                <Icon className={`w-5 h-5 transition-transform duration-200 ${isActive ? 'text-white' : 'text-neutral-400 group-hover:text-indigo-400 group-hover:scale-110'}`} />
-                <span className="flex-1 truncate">{item.name}</span>
-                {isActive && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
+                <Icon style={{ width: '18px', height: '18px', color: isActive ? '#37352f' : '#787774', flexShrink: 0 }} />
+                {!collapsed && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flex: 1, minWidth: 0 }}>
+                    <span style={{ whiteSpace: 'nowrap' }}>{item.name}</span>
+                    {item.name === 'Messages' && unreadCount > 0 && (
+                      <span style={{
+                        background: '#eb5757', color: '#ffffff', borderRadius: '9999px',
+                        minWidth: '18px', height: '18px', fontSize: '11px', fontWeight: 600,
+                        padding: '0 6px', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                      }}>
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {collapsed && item.name === 'Messages' && unreadCount > 0 && (
+                  <span style={{
+                    position: 'absolute', top: '4px', right: '4px',
+                    background: '#eb5757', color: '#ffffff', borderRadius: '9999px',
+                    minWidth: '16px', height: '16px', fontSize: '10px', fontWeight: 600,
+                    padding: '0 4px', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                  }}>
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
                 )}
               </Link>
             )
           })}
         </div>
 
-        {/* User Card & Logout */}
-        <div className="p-4 border-t border-white/5 bg-neutral-900/60">
-          <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.03] border border-white/5 hover:border-white/10 transition-colors">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 flex items-center justify-center font-bold text-indigo-300 text-sm shrink-0">
-              {profile?.avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={profile.avatar_url} alt={displayName} className="w-full h-full object-cover rounded-xl" />
-              ) : (
-                getInitials(displayName)
-              )}
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1">
-                <span className="text-sm font-semibold text-white truncate">{displayName}</span>
+        {/* Spacer */}
+        <div style={{ flex: 1 }}></div>
+
+        {/* User Footer */}
+        <div style={{ borderTop: '1px solid #d8d8d5', padding: collapsed ? '12px 0' : '12px', display: 'flex', flexDirection: collapsed ? 'column' : 'row', alignItems: 'center', gap: collapsed ? '12px' : '10px' }}>
+          {/* Avatar */}
+          <div
+            title={collapsed ? displayName : undefined}
+            style={{
+              width: '32px', height: '32px', borderRadius: '50%',
+              background: '#f7f7f5',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '12px', fontWeight: 700, color: '#787774',
+              overflow: 'hidden', flexShrink: 0, border: '1px solid #e9e9e7'
+            }}
+          >
+            {profile?.avatar_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={profile.avatar_url} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ) : (
+              getInitials(displayName)
+            )}
+          </div>
+
+          {/* Text container */}
+          {!collapsed && (
+            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: '#37352f', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {displayName}
+                </span>
                 {isVerified && (
-                  <span title="Verified VIT Student" className="inline-flex items-center">
-                    <CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0 fill-sky-400/20" />
-                  </span>
+                  <CheckCircle2 style={{ width: '12px', height: '12px', color: '#2383e2', flexShrink: 0 }} />
                 )}
               </div>
-              <p className="text-xs text-neutral-400 truncate">{user.email}</p>
+              <p style={{ fontSize: '11px', color: '#787774', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: 0, lineHeight: 1.2 }}>
+                {user.email}
+              </p>
             </div>
-            <button
-              onClick={handleSignOut}
-              disabled={signingOut}
-              title="Sign Out"
-              className="p-2 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+          )}
+
+          {/* Sign out */}
+          <button
+            onClick={handleSignOut}
+            disabled={signingOut}
+            title="Sign Out"
+            style={{ 
+              width: '32px', height: '32px', borderRadius: '6px', border: 'none', background: 'transparent', cursor: 'pointer', color: '#787774', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center'
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = '#f7f7f5'; e.currentTarget.style.color = '#37352f' }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#787774' }}
+          >
+            <LogOut style={{ width: '16px', height: '16px' }} />
+          </button>
         </div>
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="md:hidden sticky top-0 z-40 bg-neutral-950/80 backdrop-blur-xl border-b border-white/10 px-4 py-3 flex items-center justify-between">
-        <Link href="/feed" className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-indigo-500 rounded-lg flex items-center justify-center shadow-md shadow-indigo-500/20">
-            <GraduationCap className="w-5 h-5 text-white" />
-          </div>
-          <span className="font-bold text-base bg-gradient-to-r from-white to-neutral-300 bg-clip-text text-transparent">
-            Campus Connect
-          </span>
+      <header
+        className="flex md:hidden sticky top-0 z-40 items-center justify-between"
+        style={{ background: '#ffffff', borderBottom: '1px solid #d8d8d5', padding: '12px 16px' }}
+      >
+        <Link href="/feed" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
+          <GraduationCap style={{ width: '18px', height: '18px', color: '#37352f' }} />
+          <span style={{ fontWeight: 600, fontSize: '15px', color: '#37352f' }}>Campus Connect</span>
         </Link>
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 rounded-lg bg-white/5 border border-white/10 text-neutral-300 hover:text-white"
+          style={{ padding: '6px', borderRadius: '6px', border: '1px solid #d8d8d5', background: 'transparent', cursor: 'pointer', color: '#787774' }}
         >
-          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          {mobileMenuOpen ? <X style={{ width: '18px', height: '18px' }} /> : <Menu style={{ width: '18px', height: '18px' }} />}
         </button>
       </header>
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 top-[57px] z-50 bg-neutral-950/95 backdrop-blur-2xl p-6 flex flex-col justify-between overflow-y-auto animate-in fade-in slide-in-from-top-4 duration-200">
-          <div className="space-y-2">
-            <div className="px-2 pb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
-              Menu
-            </div>
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon
-              const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl text-base font-medium transition-all ${
-                    isActive
-                      ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'
-                      : 'text-neutral-300 hover:bg-white/5'
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                  <span>{item.name}</span>
-                </Link>
-              )
-            })}
-          </div>
+        <div
+          className="md:hidden fixed inset-0 z-50 overflow-y-auto"
+          style={{ top: '57px', background: '#ffffff', padding: '8px' }}
+        >
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon
+            const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '10px 12px',
+                  borderRadius: '6px',
+                  fontSize: '14px',
+                  fontWeight: isActive ? 600 : 500,
+                  color: isActive ? '#37352f' : '#787774',
+                  background: isActive ? '#f7f7f5' : 'transparent',
+                  textDecoration: 'none',
+                  marginBottom: '2px',
+                }}
+              >
+                <Icon style={{ width: '16px', height: '16px', color: isActive ? '#37352f' : '#787774' }} />
+                <span>{item.name}</span>
+              </Link>
+            )
+          })}
 
-          <div className="pt-6 border-t border-white/10 mt-6 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center font-bold text-indigo-300 text-sm">
+          <div style={{ borderTop: '1px solid #d8d8d5', marginTop: '12px', paddingTop: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px' }}>
+              <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#f7f7f5', border: '1px solid #e9e9e7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, color: '#787774', overflow: 'hidden', flexShrink: 0 }}>
                 {getInitials(displayName)}
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1">
-                  <span className="font-semibold text-white truncate">{displayName}</span>
-                  {isVerified && <CheckCircle2 className="w-4 h-4 text-sky-400" />}
-                </div>
-                <p className="text-xs text-neutral-400 truncate">{user.email}</p>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '14px', fontWeight: 600, color: '#37352f' }}>{displayName}</div>
+                <div style={{ fontSize: '12px', color: '#787774' }}>{user.email}</div>
               </div>
             </div>
             <button
               onClick={handleSignOut}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 font-medium"
+              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '6px', border: 'none', background: 'transparent', cursor: 'pointer', color: '#d9534f', fontSize: '14px', fontWeight: 600 }}
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut style={{ width: '16px', height: '16px' }} />
               Sign Out
             </button>
           </div>
@@ -231,14 +323,17 @@ export function DashboardShell({ children, user, profile }: DashboardShellProps)
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <main className="flex-1 overflow-x-hidden pb-20 md:pb-8">
+      <div className="flex-1 flex flex-col min-w-0 bg-[#ebeae6]">
+        <main className="flex-1 flex flex-col overflow-x-hidden pb-20 md:pb-0">
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar for quick access */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-neutral-950/90 backdrop-blur-xl border-t border-white/10 px-4 py-2 flex justify-around items-center">
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        className="flex md:hidden fixed bottom-0 left-0 right-0 z-30 justify-around items-center"
+        style={{ background: '#ffffff', borderTop: '1px solid #d8d8d5', padding: '8px 16px' }}
+      >
         {NAV_ITEMS.slice(0, 5).map((item) => {
           const Icon = item.icon
           const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -246,12 +341,27 @@ export function DashboardShell({ children, user, profile }: DashboardShellProps)
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[10px] font-medium transition-colors ${
-                isActive ? 'text-indigo-400' : 'text-neutral-400 hover:text-neutral-200'
-              }`}
+              style={{
+                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px',
+                padding: '4px 8px', borderRadius: '6px', textDecoration: 'none',
+                fontSize: '10px', fontWeight: 600,
+                color: isActive ? '#37352f' : '#787774',
+              }}
             >
-              <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5px]' : 'stroke-2'}`} />
-              <span className="truncate max-w-[60px]">{item.name.split(' ')[0]}</span>
+              <div style={{ position: 'relative' }}>
+                <Icon style={{ width: '20px', height: '20px' }} />
+                {item.name === 'Messages' && unreadCount > 0 && (
+                  <span style={{
+                    position: 'absolute', top: '-4px', right: '-8px',
+                    background: '#eb5757', color: '#ffffff', borderRadius: '9999px',
+                    minWidth: '16px', height: '16px', fontSize: '10px', fontWeight: 600,
+                    padding: '0 4px', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                  }}>
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </div>
+              <span style={{ maxWidth: '60px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name.split(' ')[0]}</span>
             </Link>
           )
         })}

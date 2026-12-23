@@ -17,7 +17,7 @@ export default async function NotesPage() {
   }
 
   let notes: AcademicNoteWithAuthor[] = []
-  
+
   try {
     const { data: rawNotes, error } = await supabase
       .from('academic_notes')
@@ -28,35 +28,41 @@ export default async function NotesPage() {
           full_name,
           avatar_url,
           verified
+        ),
+        note_tags (
+          tag:tags (
+            id,
+            name,
+            slug,
+            color
+          )
         )
       `)
       .order('created_at', { ascending: false })
 
     if (error) throw error
-    
-    // Map profiles handling array/single object
+
     notes = (rawNotes || []).map((n: any) => ({
       ...n,
-      profiles: Array.isArray(n.profiles) ? n.profiles[0] || null : n.profiles || null
+      profiles: Array.isArray(n.profiles) ? n.profiles[0] || null : n.profiles || null,
+      note_tags: n.note_tags || []
     }))
   } catch (err) {
     console.error('Error loading academic notes:', err)
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-8">
-      {/* Top Banner / Title */}
-      <div className="mb-8 flex flex-col gap-2">
-        <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-2.5">
-          <span>Academic Notes</span>
-          <span className="px-2.5 py-0.5 text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 rounded-full">
-            Resources
-          </span>
+    <div className="mx-auto w-full px-8 py-10 max-w-4xl">
+      {/* Page Header */}
+      <div className="mb-6">
+        <h1 className="text-[32px] font-bold tracking-tight text-[color:var(--notion-text-primary)] mb-1 leading-tight">
+          Notes Hub
         </h1>
-        <p className="text-neutral-400 text-sm mt-0.5 max-w-2xl leading-relaxed">
-          Access and share study materials, lecture notes, and previous year question papers. Organized by subject for easy discovery.
+        <p className="text-[14px] text-[color:var(--notion-text-secondary)] mt-1 mb-0">
+          Shared notes and study materials, organized by subject.
         </p>
       </div>
+      <div className="border-t border-[color:var(--notion-border)] mb-8"></div>
 
       <NotesClient initialNotes={notes} currentUserId={user.id} />
     </div>

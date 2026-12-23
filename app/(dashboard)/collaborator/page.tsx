@@ -17,9 +17,8 @@ export default async function CollaboratorPage() {
   }
 
   let profiles: Profile[] = []
-  
+
   try {
-    // Only fetch verified users for the directory
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
@@ -33,19 +32,17 @@ export default async function CollaboratorPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-8">
-      {/* Top Banner / Title */}
-      <div className="mb-8 flex flex-col gap-2">
-        <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-2.5">
-          <span>Collaborator Finder</span>
-          <span className="px-2.5 py-0.5 text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded-full">
-            Network
-          </span>
+    <div className="mx-auto w-full px-8 py-10 max-w-4xl">
+      {/* Page Header */}
+      <div className="mb-6">
+        <h1 className="text-[32px] font-bold tracking-tight text-[color:var(--notion-text-primary)] mb-1 leading-tight">
+          Collaborators
         </h1>
-        <p className="text-neutral-400 text-sm mt-0.5 max-w-2xl leading-relaxed">
-          Discover verified VIT students, find perfect teammates for hackathons, and connect with peers sharing your technical interests and skills.
+        <p className="text-[14px] text-[color:var(--notion-text-secondary)] mt-1 mb-0">
+          Find classmates by skill or interest.
         </p>
       </div>
+      <div className="border-t border-[color:var(--notion-border)] mb-8"></div>
 
       <CollaboratorClient initialProfiles={profiles} currentUserId={user.id} />
     </div>

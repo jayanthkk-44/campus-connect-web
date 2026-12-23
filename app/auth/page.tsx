@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { GraduationCap, Loader2, ArrowRight, Mail, Lock, User } from 'lucide-react'
+import { GraduationCap, Loader2, Mail, Lock, User } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 
 export default function AuthPage() {
@@ -13,7 +13,7 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
-  
+
   const router = useRouter()
   const supabase = createClient()
 
@@ -33,8 +33,20 @@ export default function AuthPage() {
         router.push('/feed')
         router.refresh()
       } else {
+        if (!email.toLowerCase().endsWith('@vitstudent.ac.in')) {
+          setError('Please use your VIT email address (@vitstudent.ac.in) to sign up.')
+          setLoading(false)
+          return
+        }
+        const normalizedEmail = email.trim().toLowerCase()
+if (
+  !normalizedEmail.endsWith('@vitstudent.ac.in') &&
+  !normalizedEmail.endsWith('@vit.ac.in')
+) {
+  throw new Error('Please sign up using your VIT email (@vitstudent.ac.in or @vit.ac.in).')
+}
         const { error } = await supabase.auth.signUp({
-          email,
+          email: normalizedEmail,
           password,
           options: {
             emailRedirectTo: `${window.location.origin}/auth/callback`,
@@ -53,46 +65,94 @@ export default function AuthPage() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-neutral-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 selection:bg-indigo-500/30">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="flex justify-center">
-          <div className="w-16 h-16 bg-indigo-500 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
-            <GraduationCap className="w-8 h-8 text-white" />
-          </div>
-        </div>
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-white tracking-tight">
-          {isLogin ? 'Welcome back' : 'Create your account'}
-        </h2>
-        <p className="mt-2 text-center text-sm text-neutral-400">
-          {isLogin ? "Don't have an account? " : "Already have an account? "}
-          <button
-            onClick={() => setIsLogin(!isLogin)}
-            className="font-medium text-indigo-400 hover:text-indigo-300 transition-colors"
-          >
-            {isLogin ? 'Sign up' : 'Sign in'}
-          </button>
-        </p>
-      </div>
+  const inputStyle: React.CSSProperties = {
+    display: 'block',
+    width: '100%',
+    padding: '8px 10px',
+    border: '1px solid var(--notion-border-strong)',
+    borderRadius: '4px',
+    fontSize: '14px',
+    color: 'var(--notion-text-primary)',
+    background: '#fff',
+    outline: 'none',
+    lineHeight: 1.5,
+  }
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white/5 py-8 px-4 shadow-[0_0_40px_rgba(0,0,0,0.5)] backdrop-blur-xl sm:rounded-2xl sm:px-10 border border-white/10">
-          <form className="space-y-6" onSubmit={handleAuth}>
+  const labelStyle: React.CSSProperties = {
+    display: 'block',
+    fontSize: '13px',
+    fontWeight: 500,
+    color: 'var(--notion-text-secondary)',
+    marginBottom: '6px',
+  }
+
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        background: 'var(--notion-bg)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '40px 16px',
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: '380px' }}>
+        {/* Icon + Title */}
+        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+          <GraduationCap
+            style={{
+              width: '48px',
+              height: '48px',
+              color: 'var(--notion-text-primary)',
+              marginBottom: '16px',
+              display: 'inline-block',
+            }}
+          />
+          <h1 style={{ fontSize: '24px', fontWeight: 600, color: 'var(--notion-text-primary)', margin: '0 0 6px' }}>
+            {isLogin ? 'Sign in to Campus Connect' : 'Create your account'}
+          </h1>
+          <p style={{ fontSize: '14px', color: 'var(--notion-text-secondary)', margin: 0 }}>
+            {isLogin ? "Don't have an account? " : 'Already have an account? '}
+            <button
+              onClick={() => { setIsLogin(!isLogin); setError(null); setMessage(null) }}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                fontWeight: 500,
+                fontSize: '14px',
+                color: 'var(--notion-blue)',
+                padding: 0,
+              }}
+            >
+              {isLogin ? 'Sign up' : 'Sign in'}
+            </button>
+          </p>
+        </div>
+
+        {/* Form Card */}
+        <div
+          style={{
+            background: '#fff',
+            border: '1px solid var(--notion-border)',
+            borderRadius: '6px',
+            padding: '24px',
+          }}
+        >
+          <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {!isLogin && (
               <div>
-                <label className="block text-sm font-medium text-neutral-300">
-                  Full Name
-                </label>
-                <div className="mt-1 relative rounded-md shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <User className="h-5 w-5 text-neutral-500" />
-                  </div>
+                <label style={labelStyle}>Full Name</label>
+                <div style={{ position: 'relative' }}>
+                  <User style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', width: '15px', height: '15px', color: 'var(--notion-text-tertiary)' }} />
                   <input
                     type="text"
                     required
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="block w-full pl-10 pr-3 py-3 border border-white/10 rounded-xl leading-5 bg-neutral-900/50 text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-all"
+                    onChange={e => setFullName(e.target.value)}
+                    style={{ ...inputStyle, paddingLeft: '32px' }}
                     placeholder="John Doe"
                   />
                 </div>
@@ -100,66 +160,88 @@ export default function AuthPage() {
             )}
 
             <div>
-              <label className="block text-sm font-medium text-neutral-300">
-                VIT Email address
-              </label>
-              <div className="mt-1 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-neutral-500" />
-                </div>
+              <label style={labelStyle}>VIT Email address</label>
+              <div style={{ position: 'relative' }}>
+                <Mail style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', width: '15px', height: '15px', color: 'var(--notion-text-tertiary)' }} />
                 <input
                   type="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full pl-10 pr-3 py-3 border border-white/10 rounded-xl leading-5 bg-neutral-900/50 text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-all"
+                  onChange={e => setEmail(e.target.value)}
+                  style={{ ...inputStyle, paddingLeft: '32px' }}
                   placeholder="john.doe2023@vitstudent.ac.in"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-neutral-300">
-                Password
-              </label>
-              <div className="mt-1 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-neutral-500" />
-                </div>
+              <label style={labelStyle}>Password</label>
+              <div style={{ position: 'relative' }}>
+                <Lock style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', width: '15px', height: '15px', color: 'var(--notion-text-tertiary)' }} />
                 <input
                   type="password"
                   required
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full pl-10 pr-3 py-3 border border-white/10 rounded-xl leading-5 bg-neutral-900/50 text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-all"
+                  onChange={e => setPassword(e.target.value)}
+                  style={{ ...inputStyle, paddingLeft: '32px' }}
                   placeholder="••••••••"
                 />
               </div>
             </div>
 
             {error && (
-              <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '4px',
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: 'var(--notion-red)',
+                  fontSize: '13px',
+                }}
+              >
                 {error}
               </div>
             )}
 
             {message && (
-              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm">
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '4px',
+                  background: '#f0fdf4',
+                  border: '1px solid #bbf7d0',
+                  color: 'var(--notion-green)',
+                  fontSize: '13px',
+                }}
+              >
                 {message}
               </div>
             )}
 
-            <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 focus:ring-offset-neutral-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading && <Loader2 className="w-5 h-5 animate-spin" />}
-                {!loading && (isLogin ? 'Sign in' : 'Create account')}
-                {!loading && <ArrowRight className="w-4 h-4" />}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '8px 12px',
+                background: 'var(--notion-blue)',
+                color: '#fff',
+                fontWeight: 500,
+                fontSize: '14px',
+                border: 'none',
+                borderRadius: '6px',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                opacity: loading ? 0.7 : 1,
+              }}
+            >
+              {loading && <Loader2 style={{ width: '16px', height: '16px', animation: 'spin 1s linear infinite' }} />}
+              {!loading && (isLogin ? 'Sign in' : 'Create account')}
+            </button>
           </form>
         </div>
       </div>

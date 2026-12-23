@@ -1,9 +1,12 @@
 export interface Profile {
   id: string
+  email: string
   full_name: string | null
   avatar_url: string | null
   branch?: string | null
-  graduation_year?: string | null
+  batch_year?: string | null
+  course_prefix?: string | null
+  semester?: number | null
   bio?: string | null
   verified: boolean
   skills?: string[] | null
@@ -15,10 +18,10 @@ export interface Post {
   id: string
   user_id: string
   content: string
-  image_url: string | null
+  media_url: string | null
   likes_count: number
+  comments_count?: number
   created_at: string
-  updated_at: string
 }
 
 export interface PostAuthor {
@@ -57,6 +60,17 @@ export interface MarketplaceListingWithAuthor extends MarketplaceListing {
   profiles: PostAuthor | null
 }
 
+export interface Tag {
+  id: string
+  name: string
+  slug: string
+  color: string
+}
+
+export interface NoteTag {
+  tag: Tag
+}
+
 export interface AcademicNote {
   id: string
   user_id: string
@@ -67,12 +81,14 @@ export interface AcademicNote {
   file_url: string
   file_size_bytes: number | null
   download_count: number
+  semester: string | null
   created_at: string
   updated_at: string
 }
 
 export interface AcademicNoteWithAuthor extends AcademicNote {
   profiles: PostAuthor | null
+  note_tags: NoteTag[]
 }
 
 export interface CampusEvent {

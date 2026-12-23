@@ -17,7 +17,6 @@ export function EventsClient({ initialEvents, currentUserId }: EventsClientProps
   const [activeTab, setActiveTab] = useState<FilterTab>('Upcoming')
   const [isModalOpen, setIsModalOpen] = useState(false)
 
-  // Sort events chronologically (closest upcoming first, or newest past first)
   const sortedEvents = useMemo(() => {
     return [...initialEvents].sort((a, b) => {
       return new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
@@ -34,109 +33,110 @@ export function EventsClient({ initialEvents, currentUserId }: EventsClientProps
     })
   }, [sortedEvents, activeTab])
 
-  // Handle empty state across the entire module
   if (initialEvents.length === 0) {
     return (
-      <div className="space-y-6">
-        <div className="flex justify-end">
+      <div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '24px' }}>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-fuchsia-600 hover:bg-fuchsia-500 text-white rounded-xl font-semibold shadow-lg shadow-fuchsia-600/20 transition-all"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', background: 'var(--notion-blue)', color: '#fff', fontWeight: 500, fontSize: '14px', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
           >
-            <Plus className="w-4 h-4" />
+            <Plus style={{ width: '15px', height: '15px' }} />
             Host Event
           </button>
         </div>
 
-        <div className="bg-neutral-900/30 backdrop-blur-xl border border-white/10 rounded-2xl p-12 text-center space-y-4 shadow-xl">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center text-fuchsia-400 shadow-lg">
-            <CalendarIcon className="w-8 h-8" />
-          </div>
-          <div className="max-w-md mx-auto">
-            <h3 className="text-xl font-bold text-white">No campus events yet</h3>
-            <p className="text-neutral-400 text-sm mt-2 leading-relaxed">
-              There are no events scheduled at the moment. Be the first to organize a study group, workshop, or club meeting!
-            </p>
-            <div className="mt-6">
-              <button
-                onClick={() => setIsModalOpen(true)}
-                className="inline-flex items-center gap-2 px-6 py-2.5 bg-fuchsia-600 hover:bg-fuchsia-500 text-white rounded-xl font-semibold shadow-lg shadow-fuchsia-600/20 transition-all"
-              >
-                <Plus className="w-4 h-4" />
-                Host the First Event
-              </button>
-            </div>
-          </div>
+        <div style={{ textAlign: 'center', padding: '64px 0' }}>
+          <CalendarIcon style={{ width: '32px', height: '32px', color: 'var(--notion-text-tertiary)', marginBottom: '12px', display: 'inline-block' }} />
+          <h3 style={{ fontSize: '16px', fontWeight: 500, color: 'var(--notion-text-primary)', margin: '0 0 6px' }}>No events yet</h3>
+          <p style={{ fontSize: '14px', color: 'var(--notion-text-secondary)', maxWidth: '400px', margin: '0 auto 16px' }}>
+            Organize a study group, workshop, or club meeting.
+          </p>
+          <button
+            onClick={() => setIsModalOpen(true)}
+            style={{ padding: '6px 12px', background: 'var(--notion-blue)', color: '#fff', fontWeight: 500, fontSize: '14px', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
+          >
+            Host the First Event
+          </button>
         </div>
 
-        <CreateEventModal 
-          isOpen={isModalOpen} 
-          onClose={() => setIsModalOpen(false)} 
-          userId={currentUserId}
-        />
+        <CreateEventModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} userId={currentUserId} />
       </div>
     )
   }
 
   return (
-    <div className="space-y-8">
-      {/* Top Bar: Tabs & Create Action */}
-      <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-neutral-900/40 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-xl">
-        
-        {/* Filter Tabs */}
-        <div className="flex items-center gap-1.5 p-1 bg-neutral-950 border border-white/10 rounded-xl w-full md:w-auto">
-          {(['Upcoming', 'Past', 'All'] as FilterTab[]).map(tab => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-                activeTab === tab 
-                  ? 'bg-white/10 text-white' 
-                  : 'text-neutral-400 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
+    <>
+      {/* Sticky Header */}
+      <div style={{ position: 'sticky', top: 0, background: '#ffffff', zIndex: 10, borderBottom: '1px solid #d8d8d5', padding: '16px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+        <div>
+          <h1 style={{ fontSize: '20px', fontWeight: 600, color: '#37352f', margin: '0 0 4px 0' }}>Events</h1>
+          <p style={{ fontSize: '14px', color: '#787774', margin: 0 }}>Events happening around campus</p>
         </div>
-
         <button
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-fuchsia-600 hover:bg-fuchsia-500 text-white rounded-xl font-semibold shadow-lg shadow-fuchsia-600/20 transition-all shrink-0 w-full md:w-auto"
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: '6px',
+            padding: '8px 16px', background: '#2383e2', color: '#ffffff',
+            fontWeight: 600, fontSize: '14px', border: 'none', borderRadius: '6px',
+            cursor: 'pointer', flexShrink: 0, transition: 'background 0.2s'
+          }}
+          onMouseEnter={e => e.currentTarget.style.background = '#1a75d1'}
+          onMouseLeave={e => e.currentTarget.style.background = '#2383e2'}
         >
-          <Plus className="w-4 h-4" />
+          <Plus style={{ width: '16px', height: '16px' }} />
           Host Event
         </button>
       </div>
 
-      {/* Events Grid */}
+      {/* Tabs */}
+      <div style={{ borderBottom: '1px solid #d8d8d5', padding: '0 16px', display: 'flex', gap: '20px' }}>
+        {(['Upcoming', 'Past', 'All'] as FilterTab[]).map(tab => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            style={{
+              padding: '8px 4px',
+              fontSize: '14px',
+              fontWeight: activeTab === tab ? 600 : 400,
+              background: 'transparent',
+              border: 'none',
+              borderBottom: activeTab === tab ? '2px solid #37352f' : '2px solid transparent',
+              color: activeTab === tab ? '#37352f' : '#787774',
+              cursor: 'pointer',
+              marginBottom: '-1px',
+              transition: 'color 0.2s'
+            }}
+            onMouseEnter={e => { if (activeTab !== tab) e.currentTarget.style.color = '#37352f' }}
+            onMouseLeave={e => { if (activeTab !== tab) e.currentTarget.style.color = '#787774' }}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+
+      {/* Events List */}
       {filteredEvents.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
           {filteredEvents.map(event => (
-            <EventCard 
-              key={event.id} 
-              event={event} 
+            <EventCard
+              key={event.id}
+              event={event}
               currentUserId={currentUserId}
             />
           ))}
         </div>
       ) : (
-        <div className="bg-neutral-900/30 backdrop-blur-xl border border-white/10 rounded-2xl p-12 text-center shadow-xl">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-neutral-800 border border-neutral-700 flex items-center justify-center text-neutral-400 shadow-lg mb-4">
-            <CalendarIcon className="w-8 h-8" />
-          </div>
-          <h3 className="text-lg font-semibold text-white">No {activeTab.toLowerCase()} events</h3>
-          <p className="text-neutral-400 text-sm mt-1">
+        <div style={{ textAlign: 'center', padding: '64px 0', marginTop: '8px' }}>
+          <CalendarIcon style={{ width: '32px', height: '32px', color: '#9b9a97', marginBottom: '12px', display: 'inline-block' }} />
+          <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#37352f', margin: '0 0 6px' }}>No {activeTab.toLowerCase()} events</h3>
+          <p style={{ fontSize: '14px', color: '#787774', margin: 0 }}>
             Check back later or host one yourself.
           </p>
         </div>
       )}
 
-      <CreateEventModal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
-        userId={currentUserId}
-      />
-    </div>
+      <CreateEventModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} userId={currentUserId} />
+    </>
   )
 }

@@ -17,9 +17,8 @@ export default async function EventsPage() {
   }
 
   let events: CampusEventWithDetails[] = []
-  
+
   try {
-    // Fetch events with organizer profiles and RSVP counts
     const { data: rawEvents, error: eventsError } = await supabase
       .from('events')
       .select(`
@@ -36,7 +35,6 @@ export default async function EventsPage() {
 
     if (eventsError) throw eventsError
 
-    // Fetch current user's RSVPs to determine is_rsvped
     const { data: userRsvps, error: rsvpsError } = await supabase
       .from('event_rsvps')
       .select('event_id')
@@ -46,7 +44,6 @@ export default async function EventsPage() {
 
     const userRsvpedEventIds = new Set(userRsvps?.map(r => r.event_id) || [])
 
-    // Map and assemble the final data structure
     events = (rawEvents || []).map((e: any) => ({
       ...e,
       organizer: Array.isArray(e.organizer) ? e.organizer[0] || null : e.organizer || null,
@@ -55,27 +52,15 @@ export default async function EventsPage() {
       },
       is_rsvped: userRsvpedEventIds.has(e.id)
     }))
-
   } catch (err) {
     console.error('Error loading events:', err)
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-8">
-      {/* Top Banner / Title */}
-      <div className="mb-8 flex flex-col gap-2">
-        <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-2.5">
-          <span>Campus Events</span>
-          <span className="px-2.5 py-0.5 text-xs font-semibold bg-fuchsia-500/10 text-fuchsia-400 border border-fuchsia-500/20 rounded-full">
-            Discover
-          </span>
-        </h1>
-        <p className="text-neutral-400 text-sm mt-0.5 max-w-2xl leading-relaxed">
-          Discover, host, and RSVP to campus events, club activities, and workshops happening around VIT.
-        </p>
+    <div style={{ background: '#ebeae6', minHeight: '100vh' }}>
+      <div style={{ maxWidth: '768px', margin: '0 auto', background: '#ffffff', minHeight: '100vh', borderLeft: '1px solid #d8d8d5', borderRight: '1px solid #d8d8d5', display: 'flex', flexDirection: 'column' }}>
+        <EventsClient initialEvents={events} currentUserId={user.id} />
       </div>
-
-      <EventsClient initialEvents={events} currentUserId={user.id} />
     </div>
   )
 }

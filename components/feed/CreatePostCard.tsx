@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { Image as ImageIcon, X, Send, Loader2, Sparkles } from 'lucide-react'
+import { Image as ImageIcon, X, Loader2, Smile } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Profile } from '@/lib/types'
 
@@ -24,6 +24,9 @@ export function CreatePostCard({ user, profile }: CreatePostCardProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false)
+
+  const EMOJIS = ['😀', '😂', '🥲', '😍', '🔥', '💯', '✨', '🎉', '👍', '👏', '🙌', '💪', '🚀', '📚', '🎓', '💻', '☕', '🍕', '⚽', '🎵', '📷', '🎨', '🌟', '❤️']
 
   const displayName = profile?.full_name || user.email?.split('@')[0] || 'Student'
   const initials = displayName
@@ -38,7 +41,6 @@ export function CreatePostCard({ user, profile }: CreatePostCardProps) {
     const file = e.target.files?.[0]
     if (!file) return
 
-    // Limit to 5MB and image types
     if (!file.type.startsWith('image/')) {
       setError('Please select a valid image file (PNG, JPG, WEBP, GIF).')
       return
@@ -76,7 +78,6 @@ export function CreatePostCard({ user, profile }: CreatePostCardProps) {
     try {
       let uploadedImageUrl: string | null = null
 
-      // 1. Upload image if present
       if (selectedFile) {
         const fileExt = selectedFile.name.split('.').pop()
         const cleanFileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`
@@ -101,11 +102,10 @@ export function CreatePostCard({ user, profile }: CreatePostCardProps) {
         uploadedImageUrl = publicUrlData.publicUrl
       }
 
-      // 2. Insert post row into posts table
       const { error: insertError } = await supabase.from('posts').insert({
         user_id: user.id,
         content: content.trim(),
-        image_url: uploadedImageUrl,
+        media_url: uploadedImageUrl,
         likes_count: 0,
       })
 
@@ -113,7 +113,6 @@ export function CreatePostCard({ user, profile }: CreatePostCardProps) {
         throw new Error(insertError.message)
       }
 
-      // 3. Reset form
       setContent('')
       removeSelectedImage()
       router.refresh()
@@ -126,98 +125,252 @@ export function CreatePostCard({ user, profile }: CreatePostCardProps) {
   }
 
   return (
-    <div className="bg-neutral-900/60 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 shadow-xl relative overflow-hidden group">
-      <div className="absolute -right-20 -top-20 w-40 h-40 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div
+      style={{
+        padding: '12px 16px',
+        background: '#fff',
+      }}
+    >
+      <form onSubmit={handleSubmit}>
+        {/* Image Preview */}
+        {previewUrl && (
+          <div
+            style={{
+              marginBottom: '12px',
+              position: 'relative',
+              borderRadius: '12px',
+              overflow: 'hidden',
+              border: '1px solid #e9e9e7',
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={previewUrl} alt="Upload preview" style={{ width: '100%', maxHeight: '200px', objectFit: 'cover', display: 'block' }} />
+            <button
+              type="button"
+              onClick={removeSelectedImage}
+              style={{
+                position: 'absolute',
+                top: '8px',
+                right: '8px',
+                width: '32px',
+                height: '32px',
+                borderRadius: '50%',
+                background: 'rgba(15, 15, 15, 0.75)',
+                color: '#fff',
+                border: 'none',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'rgba(15, 15, 15, 0.9)'}
+              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'rgba(15, 15, 15, 0.75)'}
+            >
+              <X style={{ width: '16px', height: '16px' }} />
+            </button>
+          </div>
+        )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex items-start gap-3.5">
-          {/* User Avatar */}
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 flex items-center justify-center font-bold text-indigo-300 text-sm shrink-0 mt-1">
+        {/* Error */}
+        {error && (
+          <div
+            style={{
+              marginBottom: '12px',
+              padding: '8px 10px',
+              borderRadius: '4px',
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
+              color: 'var(--notion-red)',
+              fontSize: '13px',
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          {/* Avatar */}
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '9999px',
+              background: 'rgba(35, 131, 226, 0.1)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '16px',
+              fontWeight: 600,
+              color: '#2383e2',
+              flexShrink: 0,
+              overflow: 'hidden',
+            }}
+          >
             {profile?.avatar_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={profile.avatar_url} alt={displayName} className="w-full h-full object-cover rounded-xl" />
+              <img src={profile.avatar_url} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
               initials
             )}
           </div>
 
           {/* Text Area */}
-          <div className="flex-1">
-            <textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder={`What's happening on campus, ${displayName.split(' ')[0]}?`}
-              rows={3}
-              className="w-full bg-transparent border-0 resize-none text-white placeholder-neutral-500 focus:outline-none focus:ring-0 text-base sm:text-base leading-relaxed"
-            />
-          </div>
-        </div>
+          <textarea
+            value={content}
+            onChange={e => {
+              setContent(e.target.value)
+              e.target.style.height = '40px' // Reset to recalculate
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`
+            }}
+            placeholder={`What's happening?`}
+            rows={1}
+            className="placeholder-[#9b9a97]"
+            style={{
+              flex: 1,
+              background: '#f7f7f5',
+              border: '1px solid transparent',
+              borderRadius: '20px',
+              resize: 'none',
+              fontSize: '15px',
+              color: '#37352f',
+              outline: 'none',
+              lineHeight: 1.4,
+              fontFamily: 'inherit',
+              padding: '9px 16px',
+              minHeight: '40px',
+              transition: 'border-color 0.2s',
+            }}
+            onFocus={e => e.currentTarget.style.borderColor = 'var(--notion-blue)'}
+            onBlur={e => e.currentTarget.style.borderColor = 'transparent'}
+          />
 
-        {/* Image Preview if selected */}
-        {previewUrl && (
-          <div className="relative rounded-xl overflow-hidden border border-white/10 bg-neutral-950/50 max-h-80 flex items-center justify-center group/preview">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewUrl}
-              alt="Upload preview"
-              className="w-full max-h-80 object-cover rounded-xl"
-            />
-            <button
-              type="button"
-              onClick={removeSelectedImage}
-              className="absolute top-3 right-3 p-2 bg-neutral-900/80 hover:bg-red-500 text-white rounded-full backdrop-blur-md border border-white/20 transition-all shadow-lg"
-              title="Remove image"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-        {/* Error message */}
-        {error && (
-          <div className="px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs sm:text-sm">
-            {error}
-          </div>
-        )}
-
-        {/* Actions bar */}
-        <div className="pt-3 border-t border-white/5 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept="image/*"
-              onChange={handleImageSelect}
-              className="hidden"
-              id="post-image-upload"
-            />
+          {/* Actions */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <input type="file" ref={fileInputRef} accept="image/*" onChange={handleImageSelect} style={{ display: 'none' }} id="post-image-upload" />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-neutral-400 hover:text-indigo-400 hover:bg-indigo-500/10 transition-colors border border-transparent hover:border-indigo-500/20"
+              title="Add photo"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '6px',
+                borderRadius: '50%',
+                border: 'none',
+                background: 'transparent',
+                color: '#2383e2',
+                cursor: 'pointer',
+              }}
+              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'rgba(35, 131, 226, 0.1)'}
+              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
             >
-              <ImageIcon className="w-4 h-4" />
-              <span>{selectedFile ? 'Change Image' : 'Attach Photo'}</span>
+              <ImageIcon style={{ width: '20px', height: '20px' }} />
+            </button>
+
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                title="Add emoji"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '6px',
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: 'transparent',
+                  color: '#2383e2',
+                  cursor: 'pointer',
+                }}
+                onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'rgba(35, 131, 226, 0.1)'}
+                onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
+              >
+                <Smile style={{ width: '20px', height: '20px' }} />
+              </button>
+
+              {showEmojiPicker && (
+                <>
+                  <div
+                    style={{ position: 'fixed', inset: 0, zIndex: 40 }}
+                    onClick={() => setShowEmojiPicker(false)}
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      bottom: '100%',
+                      right: 0,
+                      marginBottom: '8px',
+                      background: '#fff',
+                      border: '1px solid #e9e9e7',
+                      borderRadius: '8px',
+                      padding: '8px',
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(6, 1fr)',
+                      gap: '4px',
+                      zIndex: 50,
+                      width: '240px'
+                    }}
+                  >
+                    {EMOJIS.map(emoji => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => {
+                          setContent(prev => prev + emoji)
+                          setShowEmojiPicker(false)
+                        }}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          fontSize: '20px',
+                          cursor: 'pointer',
+                          padding: '4px',
+                          borderRadius: '4px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                        onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#f7f7f5'}
+                        onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting || (!content.trim() && !selectedFile)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 16px',
+                background: (isSubmitting || (!content.trim() && !selectedFile)) ? '#a5d0f5' : '#2383e2',
+                color: '#fff',
+                fontWeight: 700,
+                fontSize: '14px',
+                border: 'none',
+                borderRadius: '9999px',
+                cursor: (isSubmitting || (!content.trim() && !selectedFile)) ? 'not-allowed' : 'pointer',
+                marginLeft: '4px'
+              }}
+              onMouseEnter={e => { if (!isSubmitting && (content.trim() || selectedFile)) (e.currentTarget as HTMLElement).style.background = '#1a75d1' }}
+              onMouseLeave={e => { if (!isSubmitting && (content.trim() || selectedFile)) (e.currentTarget as HTMLElement).style.background = '#2383e2' }}
+            >
+              {isSubmitting ? (
+                <Loader2 style={{ width: '14px', height: '14px', animation: 'spin 1s linear infinite' }} />
+              ) : (
+                <span>Post</span>
+              )}
             </button>
           </div>
-
-          <button
-            type="submit"
-            disabled={isSubmitting || (!content.trim() && !selectedFile)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition-all shadow-lg shadow-indigo-600/25 disabled:opacity-40 disabled:cursor-not-allowed hover:shadow-indigo-600/40"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Posting...</span>
-              </>
-            ) : (
-              <>
-                <span>Post</span>
-                <Send className="w-3.5 h-3.5" />
-              </>
-            )}
-          </button>
         </div>
       </form>
     </div>

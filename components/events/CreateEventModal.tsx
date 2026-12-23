@@ -88,61 +88,70 @@ export function CreateEventModal({ userId, isOpen, onClose, onSuccess }: CreateE
   }
 
   // Get current datetime string for min attribute
-  const nowStr = new Date().toISOString().slice(0, 16)
+  const now = new Date()
+const nowStr = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+  .toISOString()
+  .slice(0, 16)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="bg-neutral-900 border border-white/10 rounded-3xl w-full max-w-2xl shadow-2xl relative my-auto">
-        <div className="flex items-center justify-between p-6 border-b border-white/5">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-fuchsia-400" />
+    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', background: 'rgba(15, 15, 15, 0.5)', overflowY: 'auto' }}>
+      <div style={{ background: '#ffffff', border: '1px solid var(--notion-border)', borderRadius: '8px', boxShadow: '0 4px 24px rgba(0, 0, 0, 0.08)', padding: '24px', width: '100%', maxWidth: '560px', position: 'relative', margin: 'auto' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--notion-border)', paddingBottom: '20px', marginBottom: '20px' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--notion-text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Calendar style={{ width: '20px', height: '20px', color: 'var(--notion-text-primary)' }} />
             Host an Event
           </h2>
           <button 
             onClick={handleClose}
-            className="p-2 bg-white/5 hover:bg-white/10 rounded-full transition-colors text-neutral-400 hover:text-white"
+            style={{ padding: '4px', borderRadius: '4px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--notion-text-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'var(--notion-bg-hover)'}
+            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
           >
-            <X className="w-5 h-5" />
+            <X style={{ width: '16px', height: '16px' }} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {error && (
-            <div className="px-4 py-3 bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-xl">
+            <div style={{ padding: '12px 16px', background: '#fee2e2', border: '1px solid #fecaca', color: '#ef4444', fontSize: '14px', borderRadius: '6px' }}>
               {error}
             </div>
           )}
 
-          <div className="space-y-4">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
-              <label className="block text-sm font-medium text-neutral-300 mb-1.5">Event Title</label>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--notion-text-primary)', marginBottom: '6px' }}>Event Title</label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={e => setTitle(e.target.value)}
                 placeholder="e.g. Intro to Machine Learning Workshop"
-                className="w-full px-4 py-2.5 bg-neutral-950 border border-white/10 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white placeholder-neutral-600 transition-colors"
+                style={{ width: '100%', background: '#ffffff', border: '1px solid var(--notion-border-strong)', borderRadius: '6px', padding: '8px 12px', fontSize: '14px', color: 'var(--notion-text-primary)', outline: 'none' }}
+                onFocus={e => { e.currentTarget.style.borderColor = 'var(--notion-blue)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(35, 131, 226, 0.15)' }}
+                onBlur={e => { e.currentTarget.style.borderColor = 'var(--notion-border-strong)'; e.currentTarget.style.boxShadow = 'none' }}
               />
             </div>
             
             <div>
-              <label className="block text-sm font-medium text-neutral-300 mb-1.5">Description</label>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--notion-text-primary)', marginBottom: '6px' }}>Description</label>
               <textarea
                 required
                 value={description}
                 onChange={e => setDescription(e.target.value)}
                 placeholder="What is this event about?"
-                className="w-full px-4 py-2.5 bg-neutral-950 border border-white/10 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white placeholder-neutral-600 transition-colors resize-none min-h-[100px]"
+                style={{ width: '100%', background: '#ffffff', border: '1px solid var(--notion-border-strong)', borderRadius: '6px', padding: '8px 12px', fontSize: '14px', color: 'var(--notion-text-primary)', outline: 'none', resize: 'vertical', minHeight: '100px' }}
+                onFocus={e => { e.currentTarget.style.borderColor = 'var(--notion-blue)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(35, 131, 226, 0.15)' }}
+                onBlur={e => { e.currentTarget.style.borderColor = 'var(--notion-border-strong)'; e.currentTarget.style.boxShadow = 'none' }}
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
               <div>
-                <label className="block text-sm font-medium text-neutral-300 mb-1.5">Location</label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <MapPin className="w-4 h-4 text-neutral-500" />
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--notion-text-primary)', marginBottom: '6px' }}>Location</label>
+                <div style={{ position: 'relative' }}>
+                  <div style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
+                    <MapPin style={{ width: '16px', height: '16px', color: 'var(--notion-text-tertiary)' }} />
                   </div>
                   <input
                     type="text"
@@ -150,16 +159,18 @@ export function CreateEventModal({ userId, isOpen, onClose, onSuccess }: CreateE
                     value={location}
                     onChange={e => setLocation(e.target.value)}
                     placeholder="e.g. SJT 402"
-                    className="w-full pl-9 pr-4 py-2.5 bg-neutral-950 border border-white/10 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white placeholder-neutral-600 transition-colors"
+                    style={{ width: '100%', paddingLeft: '36px', background: '#ffffff', border: '1px solid var(--notion-border-strong)', borderRadius: '6px', padding: '8px 12px 8px 36px', fontSize: '14px', color: 'var(--notion-text-primary)', outline: 'none' }}
+                    onFocus={e => { e.currentTarget.style.borderColor = 'var(--notion-blue)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(35, 131, 226, 0.15)' }}
+                    onBlur={e => { e.currentTarget.style.borderColor = 'var(--notion-border-strong)'; e.currentTarget.style.boxShadow = 'none' }}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-300 mb-1.5">Max Attendees (Optional)</label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Users className="w-4 h-4 text-neutral-500" />
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--notion-text-primary)', marginBottom: '6px' }}>Max Attendees (Optional)</label>
+                <div style={{ position: 'relative' }}>
+                  <div style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
+                    <Users style={{ width: '16px', height: '16px', color: 'var(--notion-text-tertiary)' }} />
                   </div>
                   <input
                     type="number"
@@ -167,51 +178,59 @@ export function CreateEventModal({ userId, isOpen, onClose, onSuccess }: CreateE
                     value={maxAttendees}
                     onChange={e => setMaxAttendees(e.target.value)}
                     placeholder="No limit"
-                    className="w-full pl-9 pr-4 py-2.5 bg-neutral-950 border border-white/10 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white placeholder-neutral-600 transition-colors"
+                    style={{ width: '100%', paddingLeft: '36px', background: '#ffffff', border: '1px solid var(--notion-border-strong)', borderRadius: '6px', padding: '8px 12px 8px 36px', fontSize: '14px', color: 'var(--notion-text-primary)', outline: 'none' }}
+                    onFocus={e => { e.currentTarget.style.borderColor = 'var(--notion-blue)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(35, 131, 226, 0.15)' }}
+                    onBlur={e => { e.currentTarget.style.borderColor = 'var(--notion-border-strong)'; e.currentTarget.style.boxShadow = 'none' }}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-300 mb-1.5">Start Time</label>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--notion-text-primary)', marginBottom: '6px' }}>Start Time</label>
                 <input
                   type="datetime-local"
                   required
                   min={nowStr}
                   value={startTime}
                   onChange={e => setStartTime(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-neutral-950 border border-white/10 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white transition-colors [color-scheme:dark]"
+                  style={{ width: '100%', background: '#ffffff', border: '1px solid var(--notion-border-strong)', borderRadius: '6px', padding: '8px 12px', fontSize: '14px', color: 'var(--notion-text-primary)', outline: 'none' }}
+                  onFocus={e => { e.currentTarget.style.borderColor = 'var(--notion-blue)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(35, 131, 226, 0.15)' }}
+                  onBlur={e => { e.currentTarget.style.borderColor = 'var(--notion-border-strong)'; e.currentTarget.style.boxShadow = 'none' }}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-300 mb-1.5">End Time</label>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--notion-text-primary)', marginBottom: '6px' }}>End Time</label>
                 <input
                   type="datetime-local"
                   required
                   min={startTime || nowStr}
                   value={endTime}
                   onChange={e => setEndTime(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-neutral-950 border border-white/10 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white transition-colors [color-scheme:dark]"
+                  style={{ width: '100%', background: '#ffffff', border: '1px solid var(--notion-border-strong)', borderRadius: '6px', padding: '8px 12px', fontSize: '14px', color: 'var(--notion-text-primary)', outline: 'none' }}
+                  onFocus={e => { e.currentTarget.style.borderColor = 'var(--notion-blue)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(35, 131, 226, 0.15)' }}
+                  onBlur={e => { e.currentTarget.style.borderColor = 'var(--notion-border-strong)'; e.currentTarget.style.boxShadow = 'none' }}
                 />
               </div>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-white/5 flex justify-end gap-3">
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
             <button
               type="button"
               onClick={handleClose}
-              className="px-5 py-2.5 rounded-xl font-medium text-neutral-300 hover:text-white hover:bg-white/5 transition-colors"
+              style={{ background: 'transparent', color: 'var(--notion-text-secondary)', padding: '8px 16px', borderRadius: '6px', fontWeight: 500, fontSize: '14px', border: 'none', cursor: 'pointer' }}
+              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'var(--notion-bg-hover)'}
+              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 active:bg-fuchsia-700 text-white font-semibold transition-all shadow-lg shadow-fuchsia-600/20 disabled:opacity-50"
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--notion-blue)', color: '#ffffff', padding: '8px 16px', borderRadius: '6px', fontWeight: 500, fontSize: '14px', border: 'none', cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.7 : 1 }}
             >
-              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              {isSubmitting && <Loader2 style={{ width: '16px', height: '16px', animation: 'spin 1s linear infinite' }} />}
               {isSubmitting ? 'Creating...' : 'Create Event'}
             </button>
           </div>

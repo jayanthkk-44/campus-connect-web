@@ -55,15 +55,17 @@ export default async function ProfilePage() {
     .limit(5)
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 md:py-8">
-      <ProfileClient 
-        profile={profile} 
-        currentUserId={user.id} 
-        posts={posts || []}
-        listings={listings || []}
-        events={events || []}
-        notes={notes || []}
-      />
+    <div style={{ background: '#ebeae6', minHeight: '100vh', paddingTop: '32px', paddingBottom: '32px' }}>
+      <div style={{ maxWidth: '768px', margin: '0 auto', padding: '0 16px' }}>
+        <ProfileClient 
+          profile={profile} 
+          currentUserId={user.id} 
+          posts={posts || []}
+          listings={listings || []}
+          events={events || []}
+          notes={notes || []}
+        />
+      </div>
     </div>
   )
 }

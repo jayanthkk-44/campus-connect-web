@@ -2,11 +2,10 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { CreatePostCard } from '@/components/feed/CreatePostCard'
 import { FeedList } from '@/components/feed/FeedList'
-import { CampusTrendingSidebar } from '@/components/feed/CampusTrendingSidebar'
 import { PostWithAuthor, Profile } from '@/lib/types'
-import { Sparkles, MessageSquare } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
+export const revalidate = 30
 
 export default async function FeedPage() {
   const supabase = await createClient()
@@ -42,10 +41,10 @@ export default async function FeedPage() {
         id,
         user_id,
         content,
-        image_url,
+        media_url,
         likes_count,
+        comments_count,
         created_at,
-        updated_at,
         profiles (
           id,
           full_name,
@@ -101,39 +100,21 @@ export default async function FeedPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 md:py-8">
-      {/* Top Banner / Feed Title */}
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-2.5">
-            <span>Campus Feed</span>
-            <span className="px-2.5 py-0.5 text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 rounded-full">
-              Live
-            </span>
-          </h1>
-          <p className="text-neutral-400 text-sm mt-0.5">
-            Discover thoughts, announcements, and moments from students across campus.
-          </p>
-        </div>
-      </div>
-
-      {/* Main Grid: Feed + Trending Sidebar */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
-        {/* Main Feed Column */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Create Post Widget */}
-          <CreatePostCard user={user} profile={userProfile} />
-
-          {/* Posts List */}
-          <FeedList initialPosts={posts} currentUserId={user.id} />
-        </div>
-
-        {/* Right Sidebar Widget */}
-        <div className="hidden lg:block lg:col-span-1">
-          <div className="sticky top-6">
-            <CampusTrendingSidebar />
-          </div>
-        </div>
+    <div style={{ width: '100%', flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <div 
+        style={{ 
+          flex: 1,
+          width: '100%',
+          maxWidth: '896px', 
+          margin: '0 auto', 
+          background: '#ffffff', 
+          borderLeft: '1px solid #d8d8d5', 
+          borderRight: '1px solid #d8d8d5', 
+          minHeight: '100vh' 
+        }}
+      >
+        {/* Feed Content: Header, Compose Box, and Posts */}
+        <FeedList initialPosts={posts} currentUserId={user.id} currentUserProfile={userProfile} user={user} />
       </div>
     </div>
   )

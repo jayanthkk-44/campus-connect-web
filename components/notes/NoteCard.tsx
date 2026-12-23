@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { CheckCircle2, Download, Trash2, FileText, Loader2, Calendar } from 'lucide-react'
+import { CheckCircle2, Download, Trash2, FileText, Loader2, ChevronRight, Clock } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { AcademicNoteWithAuthor } from '@/lib/types'
 import { formatRelativeTime } from '@/lib/utils'
@@ -10,9 +10,11 @@ interface NoteCardProps {
   note: AcademicNoteWithAuthor
   currentUserId: string
   onDeleteSuccess?: (id: string) => void
+  isExpanded?: boolean
+  onToggleExpand?: () => void
 }
 
-export function NoteCard({ note, currentUserId, onDeleteSuccess }: NoteCardProps) {
+export function NoteCard({ note, currentUserId, onDeleteSuccess, isExpanded = false, onToggleExpand }: NoteCardProps) {
   const supabase = createClient()
   const [isDeleting, setIsDeleting] = useState(false)
   const [isDownloading, setIsDownloading] = useState(false)
@@ -30,21 +32,15 @@ export function NoteCard({ note, currentUserId, onDeleteSuccess }: NoteCardProps
 
   const handleDelete = async () => {
     if (!confirm(`Are you sure you want to delete "${note.title}"?`)) return
-    
+
     setIsDeleting(true)
     try {
-      // 1. Delete file from storage
       if (note.file_url) {
         await supabase.storage.from('notes-files').remove([note.file_url])
       }
-
-      // 2. Delete DB record
       const { error } = await supabase.from('academic_notes').delete().eq('id', note.id)
       if (error) throw error
-
-      if (onDeleteSuccess) {
-        onDeleteSuccess(note.id)
-      }
+      if (onDeleteSuccess) onDeleteSuccess(note.id)
     } catch (err) {
       console.error('Delete error:', err)
       alert('Failed to delete note.')
@@ -56,22 +52,18 @@ export function NoteCard({ note, currentUserId, onDeleteSuccess }: NoteCardProps
   const handleDownload = async () => {
     setIsDownloading(true)
     try {
-      // 1. Get signed URL (valid for 60s)
       const { data, error } = await supabase.storage
         .from('notes-files')
         .createSignedUrl(note.file_url, 60)
 
       if (error || !data) throw error
 
-      // 2. Increment download count using RPC
       const { error: rpcError } = await supabase.rpc('increment_note_download', { note_id: note.id })
       if (!rpcError) {
         setDownloadCount(prev => prev + 1)
       }
 
-      // 3. Open URL
       window.open(data.signedUrl, '_blank')
-      
     } catch (err) {
       console.error('Download error:', err)
       alert('Failed to download file. It might have been removed.')
@@ -81,94 +73,196 @@ export function NoteCard({ note, currentUserId, onDeleteSuccess }: NoteCardProps
   }
 
   return (
-    <div className="bg-neutral-900/40 backdrop-blur-xl border border-white/10 rounded-2xl p-5 shadow-xl hover:border-white/20 hover:bg-neutral-900/60 transition-all flex flex-col sm:flex-row gap-5 items-start">
-      
-      {/* Icon Area */}
-      <div className="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/20">
-        <FileText className="w-6 h-6" />
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
+      <div
+        onClick={onToggleExpand}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '16px',
+          padding: '16px 12px',
+          borderBottom: '1px solid #e9e9e7',
+          transition: 'background 0.2s',
+          borderRadius: '6px',
+          cursor: onToggleExpand ? 'pointer' : 'default'
+        }}
+        onMouseEnter={e => (e.currentTarget.style.background = '#f7f7f5')}
+        onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+      >
+        {/* Chevron Icon */}
+        <ChevronRight style={{ width: '16px', height: '16px', color: '#787774', transition: 'transform 150ms ease', transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)', flexShrink: 0 }} />
+
+        {/* PDF Icon */}
+      <FileText style={{ width: '20px', height: '20px', color: '#787774', flexShrink: 0 }} />
 
       {/* Content */}
-      <div className="flex-1 min-w-0 flex flex-col h-full">
-        <div className="flex items-start justify-between gap-4 mb-2">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2 py-0.5 bg-white/5 border border-white/10 rounded text-[10px] font-semibold text-neutral-300 uppercase tracking-wider">
-                {note.subject}
-              </span>
-              <span className="text-xs text-neutral-500 font-medium">
-                {note.course}
-              </span>
-            </div>
-            <h3 className="text-lg font-bold text-white leading-tight">
-              {note.title}
-            </h3>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {isOwner && (
-              <button
-                onClick={handleDelete}
-                disabled={isDeleting}
-                className="p-2 text-neutral-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                title="Delete note"
-              >
-                {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-              </button>
-            )}
-            <button
-              onClick={handleDownload}
-              disabled={isDownloading}
-              className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-indigo-600/20 transition-all disabled:opacity-70"
-            >
-              {isDownloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-              <span className="hidden sm:inline">Download</span>
-            </button>
-          </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#37352f', margin: '0 0 4px 0' }}>
+          {note.title}
+        </h3>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '13px', color: '#787774' }}>
+          <span>{note.subject}</span>
+          <span>·</span>
+          <span>{note.course}</span>
+          {note.semester && (
+            <>
+              <span>·</span>
+              <span>Sem {note.semester}</span>
+            </>
+          )}
         </div>
 
-        {note.description && (
-          <p className="text-sm text-neutral-400 line-clamp-2 mb-4">
-            {note.description}
-          </p>
+        {note.note_tags && note.note_tags.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
+            {note.note_tags.map(nt => (
+              <span
+                key={nt.tag.id}
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  fontSize: '11px',
+                  fontWeight: 500,
+                  color: nt.tag.color,
+                  border: `1px solid ${nt.tag.color}`,
+                  background: `${nt.tag.color}1a` // 10% opacity approx
+                }}
+              >
+                {nt.tag.name}
+              </span>
+            ))}
+          </div>
         )}
 
-        <div className="mt-auto pt-4 flex flex-wrap items-center justify-between gap-4 border-t border-white/5">
-          {/* Author Info */}
-          <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded-md bg-gradient-to-br from-indigo-500/20 to-purple-500/20 flex items-center justify-center shrink-0 border border-white/10">
-              {author?.avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={author.avatar_url} alt="" className="w-full h-full object-cover rounded-md" />
-              ) : (
-                <span className="text-[10px] text-indigo-300 font-bold">{authorName.charAt(0)}</span>
-              )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '12px', color: '#787774', marginTop: '4px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span>{authorName}</span>
+            {isVerified && <CheckCircle2 style={{ width: '12px', height: '12px', color: '#2383e2' }} />}
+          </div>
+          <span>·</span>
+          <span>{formatFileSize(note.file_size_bytes)}</span>
+          <span>·</span>
+          <span>{formatRelativeTime(note.created_at)}</span>
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+        {isOwner && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              handleDelete()
+            }}
+            disabled={isDeleting}
+            title="Delete note"
+            style={{ 
+              padding: '6px', 
+              borderRadius: '6px', 
+              border: 'none', 
+              background: 'transparent', 
+              cursor: 'pointer', 
+              color: '#787774' 
+            }}
+            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#ebeae6'; (e.currentTarget as HTMLElement).style.color = '#eb5757' }}
+            onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = '#787774' }}
+          >
+            {isDeleting ? <Loader2 style={{ width: '16px', height: '16px', animation: 'spin 1s linear infinite' }} /> : <Trash2 style={{ width: '16px', height: '16px' }} />}
+          </button>
+        )}
+        <button
+          onClick={(e) => {
+            e.stopPropagation()
+            handleDownload()
+          }}
+          disabled={isDownloading}
+          title="Download"
+          style={{ 
+            display: 'inline-flex', 
+            alignItems: 'center', 
+            gap: '6px', 
+            padding: '6px 12px', 
+            background: 'transparent', 
+            border: '1px solid #d8d8d5', 
+            borderRadius: '6px', 
+            fontSize: '13px', 
+            fontWeight: 500, 
+            color: '#37352f', 
+            cursor: 'pointer' 
+          }}
+          onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#ebeae6'}
+          onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
+        >
+          {isDownloading ? <Loader2 style={{ width: '14px', height: '14px', animation: 'spin 1s linear infinite' }} /> : <Download style={{ width: '14px', height: '14px' }} />}
+          <span>Download</span>
+        </button>
+      </div>
+    </div>
+
+    {/* Expanded Panel */}
+    {isExpanded && (
+      <div style={{
+        background: '#f7f7f5',
+        borderTop: '1px solid #d8d8d5',
+        padding: '16px 16px 16px 56px',
+        animation: 'fadeIn 150ms ease-in',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px'
+      }}>
+        {note.description && (
+          <div>
+            <div style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#787774', marginBottom: '6px' }}>
+              Description
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-medium text-neutral-300">{authorName}</span>
-              {isVerified && <CheckCircle2 className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
+            <div style={{ fontSize: '14px', color: '#37352f', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+              {note.description}
             </div>
           </div>
+        )}
 
-          {/* Meta Data */}
-          <div className="flex items-center gap-4 text-xs text-neutral-500">
-            <span className="flex items-center gap-1">
-              <FileText className="w-3.5 h-3.5" />
-              {formatFileSize(note.file_size_bytes)}
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1 text-emerald-400/80">
-              <Download className="w-3.5 h-3.5" />
-              {downloadCount}
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5" />
-              {formatRelativeTime(note.created_at)}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Download style={{ width: '14px', height: '14px', color: '#787774' }} />
+            <span style={{ fontSize: '13px', color: '#787774' }}>Downloads: <span style={{ color: '#37352f' }}>{downloadCount}</span></span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Clock style={{ width: '14px', height: '14px', color: '#787774' }} />
+            <span style={{ fontSize: '13px', color: '#787774' }}>
+              Uploaded: {new Date(note.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} at {new Date(note.created_at).toLocaleString(undefined, { hour: 'numeric', minute: '2-digit' })}
             </span>
           </div>
         </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              handleDownload()
+            }}
+            disabled={isDownloading}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 16px',
+              background: '#2383e2',
+              color: '#ffffff',
+              fontWeight: 600,
+              fontSize: '14px',
+              border: 'none',
+              borderRadius: '6px',
+              cursor: 'pointer',
+              transition: 'background 0.2s'
+            }}
+            onMouseEnter={e => (e.currentTarget.style.background = '#1a75d1')}
+            onMouseLeave={e => (e.currentTarget.style.background = '#2383e2')}
+          >
+            {isDownloading ? <Loader2 style={{ width: '14px', height: '14px', animation: 'spin 1s linear infinite' }} /> : <Download style={{ width: '14px', height: '14px' }} />}
+            Download PDF
+          </button>
+        </div>
       </div>
+    )}
     </div>
   )
 }

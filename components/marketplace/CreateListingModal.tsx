@@ -124,45 +124,49 @@ export function CreateListingModal({ userId, isOpen, onClose, onSuccess }: Creat
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="bg-neutral-900 border border-white/10 rounded-3xl w-full max-w-2xl shadow-2xl relative my-auto">
-        <div className="flex items-center justify-between p-6 border-b border-white/5">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <DollarSign className="w-5 h-5 text-emerald-400" />
+    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', background: 'rgba(15, 15, 15, 0.5)', overflowY: 'auto' }}>
+      <div style={{ background: '#ffffff', border: '1px solid var(--notion-border)', borderRadius: '8px', boxShadow: '0 4px 24px rgba(0, 0, 0, 0.08)', padding: '24px', width: '100%', maxWidth: '560px', position: 'relative', margin: 'auto' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--notion-border)', paddingBottom: '20px', marginBottom: '20px' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--notion-text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <DollarSign style={{ width: '20px', height: '20px', color: 'var(--notion-text-primary)' }} />
             Create a Listing
           </h2>
           <button 
             onClick={handleClose}
-            className="p-2 bg-white/5 hover:bg-white/10 rounded-full transition-colors text-neutral-400 hover:text-white"
+            style={{ padding: '4px', borderRadius: '4px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--notion-text-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'var(--notion-bg-hover)'}
+            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
           >
-            <X className="w-5 h-5" />
+            <X style={{ width: '16px', height: '16px' }} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {error && (
-            <div className="px-4 py-3 bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-xl">
+            <div style={{ padding: '12px 16px', background: '#fee2e2', border: '1px solid #fecaca', color: '#ef4444', fontSize: '14px', borderRadius: '6px' }}>
               {error}
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
             {/* Left Col - Details */}
-            <div className="space-y-4">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>
-                <label className="block text-sm font-medium text-neutral-300 mb-1.5">Title</label>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--notion-text-primary)', marginBottom: '6px' }}>Title</label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={e => setTitle(e.target.value)}
                   placeholder="e.g. Engineering Mathematics 1"
-                  className="w-full px-4 py-2.5 bg-neutral-950 border border-white/10 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white placeholder-neutral-600 transition-colors"
+                  style={{ width: '100%', background: '#ffffff', border: '1px solid var(--notion-border-strong)', borderRadius: '6px', padding: '8px 12px', fontSize: '14px', color: 'var(--notion-text-primary)', outline: 'none' }}
+                  onFocus={e => { e.currentTarget.style.borderColor = 'var(--notion-blue)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(35, 131, 226, 0.15)' }}
+                  onBlur={e => { e.currentTarget.style.borderColor = 'var(--notion-border-strong)'; e.currentTarget.style.boxShadow = 'none' }}
                 />
               </div>
               
               <div>
-                <label className="block text-sm font-medium text-neutral-300 mb-1.5">Price (₹)</label>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--notion-text-primary)', marginBottom: '6px' }}>Price (₹)</label>
                 <input
                   type="number"
                   required
@@ -171,16 +175,20 @@ export function CreateListingModal({ userId, isOpen, onClose, onSuccess }: Creat
                   value={price}
                   onChange={e => setPrice(e.target.value)}
                   placeholder="0.00"
-                  className="w-full px-4 py-2.5 bg-neutral-950 border border-white/10 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white placeholder-neutral-600 transition-colors"
+                  style={{ width: '100%', background: '#ffffff', border: '1px solid var(--notion-border-strong)', borderRadius: '6px', padding: '8px 12px', fontSize: '14px', color: 'var(--notion-text-primary)', outline: 'none' }}
+                  onFocus={e => { e.currentTarget.style.borderColor = 'var(--notion-blue)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(35, 131, 226, 0.15)' }}
+                  onBlur={e => { e.currentTarget.style.borderColor = 'var(--notion-border-strong)'; e.currentTarget.style.boxShadow = 'none' }}
                 />
               </div>
               
               <div>
-                <label className="block text-sm font-medium text-neutral-300 mb-1.5">Category</label>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--notion-text-primary)', marginBottom: '6px' }}>Category</label>
                 <select
                   value={category}
                   onChange={e => setCategory(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-neutral-950 border border-white/10 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white transition-colors appearance-none"
+                  style={{ width: '100%', background: '#ffffff', border: '1px solid var(--notion-border-strong)', borderRadius: '6px', padding: '8px 12px', fontSize: '14px', color: 'var(--notion-text-primary)', outline: 'none' }}
+                  onFocus={e => { e.currentTarget.style.borderColor = 'var(--notion-blue)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(35, 131, 226, 0.15)' }}
+                  onBlur={e => { e.currentTarget.style.borderColor = 'var(--notion-border-strong)'; e.currentTarget.style.boxShadow = 'none' }}
                 >
                   {CATEGORIES.map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
@@ -190,41 +198,43 @@ export function CreateListingModal({ userId, isOpen, onClose, onSuccess }: Creat
             </div>
 
             {/* Right Col - Image & Description */}
-            <div className="space-y-4 flex flex-col">
-              <div className="flex-1 flex flex-col">
-                <label className="block text-sm font-medium text-neutral-300 mb-1.5">Description</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--notion-text-primary)', marginBottom: '6px' }}>Description</label>
                 <textarea
                   required
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   placeholder="Condition, year, etc..."
-                  className="w-full flex-1 px-4 py-2.5 bg-neutral-950 border border-white/10 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white placeholder-neutral-600 transition-colors resize-none min-h-[100px]"
+                  style={{ width: '100%', flex: 1, background: '#ffffff', border: '1px solid var(--notion-border-strong)', borderRadius: '6px', padding: '8px 12px', fontSize: '14px', color: 'var(--notion-text-primary)', outline: 'none', resize: 'vertical', minHeight: '100px' }}
+                  onFocus={e => { e.currentTarget.style.borderColor = 'var(--notion-blue)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(35, 131, 226, 0.15)' }}
+                  onBlur={e => { e.currentTarget.style.borderColor = 'var(--notion-border-strong)'; e.currentTarget.style.boxShadow = 'none' }}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-300 mb-1.5">Image (Optional)</label>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--notion-text-primary)', marginBottom: '6px' }}>Image (Optional)</label>
                 {!previewUrl ? (
                   <div 
                     onClick={() => fileInputRef.current?.click()}
-                    className="border-2 border-dashed border-white/10 rounded-xl p-6 flex flex-col items-center justify-center bg-neutral-950/50 hover:bg-neutral-950 cursor-pointer transition-colors group"
+                    style={{ border: '1px dashed var(--notion-border-strong)', borderRadius: '6px', padding: '24px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--notion-bg-secondary)', cursor: 'pointer' }}
                   >
-                    <div className="w-10 h-10 bg-white/5 rounded-full flex items-center justify-center mb-2 group-hover:bg-white/10 transition-colors">
-                      <UploadCloud className="w-5 h-5 text-neutral-400 group-hover:text-indigo-400 transition-colors" />
+                    <div style={{ width: '40px', height: '40px', background: 'var(--notion-bg)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '8px' }}>
+                      <UploadCloud style={{ width: '20px', height: '20px', color: 'var(--notion-text-tertiary)' }} />
                     </div>
-                    <span className="text-sm font-medium text-neutral-300 group-hover:text-white transition-colors">Click to upload</span>
-                    <span className="text-xs text-neutral-500 mt-1">PNG, JPG, WEBP up to 5MB</span>
+                    <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--notion-text-primary)' }}>Click to upload</span>
+                    <span style={{ fontSize: '12px', color: 'var(--notion-text-tertiary)', marginTop: '4px' }}>PNG, JPG, WEBP up to 5MB</span>
                   </div>
                 ) : (
-                  <div className="relative rounded-xl overflow-hidden border border-white/10 aspect-video bg-neutral-950 flex items-center justify-center group">
+                  <div style={{ position: 'relative', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--notion-border)', aspectRatio: '16/9', background: 'var(--notion-bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={previewUrl} alt="Preview" className="w-full h-full object-cover" />
+                    <img src={previewUrl} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     <button
                       type="button"
                       onClick={() => { setSelectedFile(null); setPreviewUrl(null); }}
-                      className="absolute top-2 right-2 p-1.5 bg-black/60 hover:bg-red-500 text-white rounded-lg backdrop-blur-md transition-colors"
+                      style={{ position: 'absolute', top: '8px', right: '8px', padding: '6px', background: 'rgba(0,0,0,0.6)', color: '#fff', borderRadius: '4px', border: 'none', cursor: 'pointer' }}
                     >
-                      <X className="w-4 h-4" />
+                      <X style={{ width: '16px', height: '16px' }} />
                     </button>
                   </div>
                 )}
@@ -233,26 +243,28 @@ export function CreateListingModal({ userId, isOpen, onClose, onSuccess }: Creat
                   ref={fileInputRef}
                   accept="image/*"
                   onChange={handleImageSelect}
-                  className="hidden"
+                  style={{ display: 'none' }}
                 />
               </div>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-white/5 flex justify-end gap-3">
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
             <button
               type="button"
               onClick={handleClose}
-              className="px-5 py-2.5 rounded-xl font-medium text-neutral-300 hover:text-white hover:bg-white/5 transition-colors"
+              style={{ background: 'transparent', color: 'var(--notion-text-secondary)', padding: '8px 16px', borderRadius: '6px', fontWeight: 500, fontSize: '14px', border: 'none', cursor: 'pointer' }}
+              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'var(--notion-bg-hover)'}
+              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold transition-all shadow-lg shadow-emerald-600/20 disabled:opacity-50"
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--notion-blue)', color: '#ffffff', padding: '8px 16px', borderRadius: '6px', fontWeight: 500, fontSize: '14px', border: 'none', cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.7 : 1 }}
             >
-              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              {isSubmitting && <Loader2 style={{ width: '16px', height: '16px', animation: 'spin 1s linear infinite' }} />}
               {isSubmitting ? 'Posting...' : 'Post Listing'}
             </button>
           </div>

@@ -50,8 +50,8 @@ export default async function ChatThreadPage({ params }: ChatThreadPageProps) {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-0 sm:px-6 py-0 sm:py-6 md:py-8 h-[calc(100vh-4rem)] sm:h-[calc(100vh-4rem)] flex flex-col">
-      <div className="flex-1 min-h-0 sm:bg-neutral-900/40 sm:backdrop-blur-xl sm:border sm:border-white/10 sm:rounded-3xl overflow-hidden sm:shadow-2xl flex flex-col relative">
+    <div className="bg-[#ebeae6] min-h-screen">
+      <div className="mx-auto w-full max-w-[768px] bg-[#ffffff] min-h-screen border-x border-[#d8d8d5] flex flex-col relative">
         <ChatThreadClient 
           initialMessages={messages || []} 
           currentUserId={user.id} 

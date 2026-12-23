@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   })
@@ -32,7 +32,7 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   const protectedRoutes = ['/feed', '/marketplace', '/collaborator', '/notes', '/events', '/chat', '/profile']
-  
+
   const isProtectedRoute = protectedRoutes.some(route => request.nextUrl.pathname.startsWith(route))
 
   if (isProtectedRoute && !user) {
@@ -43,9 +43,9 @@ export async function middleware(request: NextRequest) {
 
   // If user is signed in and the current path is /auth or / redirect the user to /feed
   if ((request.nextUrl.pathname === '/auth' || request.nextUrl.pathname === '/') && user) {
-      const url = request.nextUrl.clone()
-      url.pathname = '/feed'
-      return NextResponse.redirect(url)
+    const url = request.nextUrl.clone()
+    url.pathname = '/feed'
+    return NextResponse.redirect(url)
   }
 
   return supabaseResponse

@@ -2,28 +2,46 @@
 
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { 
-  Heart, 
-  Trash2, 
-  Share2, 
-  CheckCircle2, 
-  Loader2, 
+import {
+  Heart,
+  Trash2,
+  Share2,
+  CheckCircle2,
+  Loader2,
   AlertCircle,
-  MessageCircle,
   Copy,
-  Check
+  Check,
+  MoreHorizontal,
+  MessageSquare
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { PostWithAuthor } from '@/lib/types'
 import { formatRelativeTime } from '@/lib/utils'
+import { Profile } from '@/lib/types'
+
+const formatShortTime = (dateString: string) => {
+  const date = new Date(dateString)
+  const now = new Date()
+  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000)
+  
+  if (diffInSeconds < 60) return 'now'
+  const diffInMinutes = Math.floor(diffInSeconds / 60)
+  if (diffInMinutes < 60) return `${diffInMinutes}m`
+  const diffInHours = Math.floor(diffInMinutes / 60)
+  if (diffInHours < 24) return `${diffInHours}h`
+  const diffInDays = Math.floor(diffInHours / 24)
+  if (diffInDays < 7) return `${diffInDays}d`
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
 
 interface PostCardProps {
   post: PostWithAuthor
   currentUserId: string
+  currentUserProfile?: any
   onDeleteSuccess?: (postId: string) => void
 }
 
-export function PostCard({ post, currentUserId, onDeleteSuccess }: PostCardProps) {
+export function PostCard({ post, currentUserId, currentUserProfile, onDeleteSuccess }: PostCardProps) {
   const router = useRouter()
   const supabase = createClient()
 
@@ -37,6 +55,104 @@ export function PostCard({ post, currentUserId, onDeleteSuccess }: PostCardProps
 
   const [copied, setCopied] = useState(false)
   const [imageModalOpen, setImageModalOpen] = useState(false)
+
+  const [showComments, setShowComments] = useState(false)
+  const [comments, setComments] = useState<any[]>([])
+  const [loadingComments, setLoadingComments] = useState(false)
+  const [replyContent, setReplyContent] = useState('')
+  const [isReplying, setIsReplying] = useState(false)
+  const [commentCount, setCommentCount] = useState(post.comments_count || 0)
+
+  const [commentToDelete, setCommentToDelete] = useState<string | null>(null)
+  const [isDeletingComment, setIsDeletingComment] = useState<string | null>(null)
+
+  const handleDeleteComment = async (commentId: string) => {
+    setIsDeletingComment(commentId)
+    try {
+      const { error } = await supabase.from('post_comments').delete().eq('id', commentId)
+      if (error) throw error
+      setComments((prev: any[]) => prev.filter(c => c.id !== commentId))
+      setCommentCount((prev: number) => Math.max(0, prev - 1))
+    } catch (err: any) {
+      console.error('Delete comment error:', err)
+      alert('Failed to delete comment')
+    } finally {
+      setIsDeletingComment(null)
+      setCommentToDelete(null)
+    }
+  }
+
+  const toggleComments = async () => {
+    if (!showComments) {
+      setShowComments(true)
+      if (comments.length === 0) {
+        setLoadingComments(true)
+        try {
+          const { data, error } = await supabase
+            .from('post_comments')
+            .select('*, author:profiles!post_comments_user_id_fkey(id, full_name, avatar_url, verified)')
+            .eq('post_id', post.id)
+            .order('created_at', { ascending: true })
+          
+          if (error) {
+            const { data: fallbackData } = await supabase
+              .from('post_comments')
+              .select('*, author:profiles!user_id(id, full_name, avatar_url, verified)')
+              .eq('post_id', post.id)
+              .order('created_at', { ascending: true })
+            if (fallbackData) setComments(fallbackData)
+          } else if (data) {
+            setComments(data)
+          }
+        } catch (err) {
+          console.error(err)
+        } finally {
+          setLoadingComments(false)
+        }
+      }
+    } else {
+      setShowComments(false)
+    }
+  }
+
+  const submitReply = async () => {
+    if (!replyContent.trim() || isReplying) return
+    setIsReplying(true)
+    try {
+      const { data, error } = await supabase
+        .from('post_comments')
+        .insert({
+          post_id: post.id,
+          user_id: currentUserId,
+          content: replyContent.trim()
+        })
+        .select('*, author:profiles!post_comments_user_id_fkey(id, full_name, avatar_url, verified)')
+        .single()
+      
+      let insertedComment = data
+      if (error) {
+        const { data: fallbackData, error: fallbackError } = await supabase
+          .from('post_comments')
+          .insert({
+            post_id: post.id,
+            user_id: currentUserId,
+            content: replyContent.trim()
+          })
+          .select('*, author:profiles!user_id(id, full_name, avatar_url, verified)')
+          .single()
+        if (fallbackError) throw fallbackError
+        insertedComment = fallbackData
+      }
+      
+      setComments((prev: any[]) => [...prev, insertedComment])
+      setReplyContent('')
+      setCommentCount((prev: number) => prev + 1)
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setIsReplying(false)
+    }
+  }
 
   const isOwner = currentUserId === post.user_id
   const author = post.profiles
@@ -53,46 +169,37 @@ export function PostCard({ post, currentUserId, onDeleteSuccess }: PostCardProps
   const handleToggleLike = async () => {
     if (isLiking) return
 
-    const previousIsLiked = isLiked
-    const previousLikesCount = likesCount
-    const newIsLiked = !previousIsLiked
-    const newLikesCount = newIsLiked ? previousLikesCount + 1 : Math.max(0, previousLikesCount - 1)
-
-    // Optimistic UI update
-    setIsLiked(newIsLiked)
-    setLikesCount(newLikesCount)
     setIsLiking(true)
 
     try {
-      if (newIsLiked) {
-        // Insert into post_likes
+      if (!isLiked) {
+        // Insert like
         const { error: likeError } = await supabase.from('post_likes').insert({
           post_id: post.id,
           user_id: currentUserId,
         })
+        
         if (likeError && !likeError.message.includes('duplicate')) {
           throw likeError
         }
+
+        setLikesCount(prev => prev + 1)
+        setIsLiked(true)
       } else {
-        // Delete from post_likes
+        // Delete like
         const { error: unlikeError } = await supabase
           .from('post_likes')
           .delete()
           .match({ post_id: post.id, user_id: currentUserId })
+          
         if (unlikeError) throw unlikeError
+
+        setLikesCount(prev => Math.max(0, prev - 1))
+        setIsLiked(false)
       }
-
-      // Sync post likes_count
-      await supabase
-        .from('posts')
-        .update({ likes_count: newLikesCount })
-        .eq('id', post.id)
-
     } catch (err) {
       console.error('Like toggle error:', err)
-      // Rollback on error
-      setIsLiked(previousIsLiked)
-      setLikesCount(previousLikesCount)
+      alert('Failed to update like status')
     } finally {
       setIsLiking(false)
     }
@@ -103,10 +210,9 @@ export function PostCard({ post, currentUserId, onDeleteSuccess }: PostCardProps
     setDeleteError(null)
 
     try {
-      // 1. If post has image, extract path to cleanup storage
-      if (post.image_url) {
+      if (post.media_url) {
         try {
-          const url = new URL(post.image_url)
+          const url = new URL(post.media_url)
           const pathParts = url.pathname.split('post-images/')
           if (pathParts.length > 1) {
             const storagePath = decodeURIComponent(pathParts[1])
@@ -117,7 +223,6 @@ export function PostCard({ post, currentUserId, onDeleteSuccess }: PostCardProps
         }
       }
 
-      // 2. Delete post row (RLS enforces user_id = auth.uid())
       const { error } = await supabase
         .from('posts')
         .delete()
@@ -149,73 +254,77 @@ export function PostCard({ post, currentUserId, onDeleteSuccess }: PostCardProps
   return (
     <article
       id={`post-${post.id}`}
-      className="bg-neutral-900/40 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 shadow-xl transition-all duration-300 hover:border-white/20 relative group"
+      style={{
+        background: '#fff',
+        borderBottom: '1px solid #e9e9e7',
+        padding: '16px',
+        transition: 'background 0.2s',
+      }}
+      onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#fafafa'}
+      onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = '#fff'}
     >
-      {/* Header with Author and Delete/Actions */}
-      <div className="flex items-start justify-between gap-4 mb-4">
-        <div className="flex items-center gap-3">
-          {/* Author Avatar */}
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 flex items-center justify-center font-bold text-indigo-300 text-sm shrink-0 shadow-inner">
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', marginBottom: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {/* Avatar */}
+          <div
+            style={{
+              width: '36px', height: '36px', borderRadius: '50%',
+              background: 'var(--notion-blue-light)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '12px', fontWeight: 700, color: 'var(--notion-blue)',
+              overflow: 'hidden', flexShrink: 0,
+            }}
+          >
             {author?.avatar_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={author.avatar_url}
-                alt={authorName}
-                className="w-full h-full object-cover rounded-xl"
-              />
+              <img src={author.avatar_url} alt={authorName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
               initials
             )}
           </div>
 
-          <div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-semibold text-white text-sm sm:text-base tracking-tight">
-                {authorName}
-              </span>
-              {isVerified && (
-                <span title="Verified VIT Student" className="inline-flex items-center">
-                  <CheckCircle2
-                    className="w-4 h-4 text-sky-400 fill-sky-400/20 shrink-0"
-                  />
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2 text-xs text-neutral-400">
-              <time dateTime={post.created_at}>
-                {formatRelativeTime(post.created_at)}
-              </time>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 700, fontSize: '15px', color: '#37352f', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '200px' }}>
+              {authorName}
+            </span>
+            {isVerified && (
+              <CheckCircle2 style={{ width: '15px', height: '15px', color: '#2383e2', flexShrink: 0 }} />
+            )}
+            <span style={{ color: '#787774', margin: '0 2px' }}>·</span>
+            <time
+              dateTime={post.created_at}
+              style={{ fontSize: '15px', color: '#787774' }}
+            >
+              {formatShortTime(post.created_at)}
+            </time>
           </div>
         </div>
 
-        {/* Delete button (Only for post owner) */}
+        {/* Post Owner Menu */}
         {isOwner && (
-          <div className="relative">
-            {!showDeleteConfirm ? (
-              <button
-                onClick={() => setShowDeleteConfirm(true)}
-                className="p-2 rounded-xl text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition-colors opacity-80 group-hover:opacity-100"
-                title="Delete your post"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            ) : (
-              <div className="flex items-center gap-1.5 bg-neutral-950/90 border border-red-500/30 p-1.5 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-150">
-                <span className="text-[11px] text-red-400 px-1 font-medium">Delete?</span>
+          <div style={{ position: 'relative' }}>
+            <button
+              onClick={() => setShowDeleteConfirm(!showDeleteConfirm)}
+              title="More options"
+              style={{ padding: '4px', borderRadius: '4px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--notion-text-secondary)' }}
+              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'var(--notion-bg-hover)'}
+              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
+            >
+              <MoreHorizontal style={{ width: '16px', height: '16px' }} />
+            </button>
+            
+            {showDeleteConfirm && (
+              <div style={{ position: 'absolute', top: '100%', right: '0', marginTop: '4px', background: '#fff', border: '1px solid var(--notion-border)', borderRadius: '6px', padding: '4px', minWidth: '120px', zIndex: 10, boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
                 <button
                   onClick={handleDelete}
                   disabled={isDeleting}
-                  className="px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1"
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '6px 8px', background: 'transparent', color: 'var(--notion-red)', border: 'none', borderRadius: '4px', fontSize: '13px', cursor: 'pointer', textAlign: 'left' }}
+                  onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'var(--notion-bg-hover)'}
+                  onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
                 >
-                  {isDeleting ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Yes'}
-                </button>
-                <button
-                  onClick={() => setShowDeleteConfirm(false)}
-                  disabled={isDeleting}
-                  className="px-2 py-1 bg-white/10 hover:bg-white/20 text-neutral-300 text-xs rounded-lg transition-colors"
-                >
-                  No
+                  {isDeleting ? <Loader2 style={{ width: '14px', height: '14px', animation: 'spin 1s linear infinite' }} /> : <Trash2 style={{ width: '14px', height: '14px' }} />}
+                  <span>Delete</span>
                 </button>
               </div>
             )}
@@ -223,89 +332,272 @@ export function PostCard({ post, currentUserId, onDeleteSuccess }: PostCardProps
         )}
       </div>
 
-      {/* Delete Error Alert */}
+      {/* Delete Error */}
       {deleteError && (
-        <div className="mb-3 px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
-          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>{deleteError}</span>
+        <div style={{ marginBottom: '8px', padding: '8px 10px', borderRadius: '4px', background: '#fef2f2', border: '1px solid #fecaca', color: 'var(--notion-red)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <AlertCircle style={{ width: '14px', height: '14px', flexShrink: 0 }} />
+          {deleteError}
         </div>
       )}
 
-      {/* Post Text Content */}
-      <div className="text-neutral-200 text-sm sm:text-[15px] leading-relaxed whitespace-pre-wrap break-words mb-4">
+      {/* Content */}
+      <div style={{ fontSize: '15px', color: 'var(--notion-text-primary)', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: '12px 0' }}>
         {post.content}
       </div>
 
-      {/* Post Image Attachment */}
-      {post.image_url && (
-        <div className="mb-4 rounded-xl overflow-hidden border border-white/10 bg-neutral-950/40">
+      {/* Image */}
+      {post.media_url && (
+        <div style={{ marginBottom: '12px', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--notion-border)' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={post.image_url}
+            src={post.media_url}
             alt="Post media"
             loading="lazy"
             onClick={() => setImageModalOpen(true)}
-            className="w-full max-h-[500px] object-cover rounded-xl cursor-pointer hover:scale-[1.01] transition-transform duration-300"
+            style={{ width: '100%', maxHeight: '500px', objectFit: 'cover', display: 'block', cursor: 'pointer' }}
           />
         </div>
       )}
 
-      {/* Image Lightbox Modal */}
-      {imageModalOpen && post.image_url && (
+      {/* Image Lightbox */}
+      {imageModalOpen && post.media_url && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-zoom-out"
+          style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(15,15,15,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', cursor: 'zoom-out' }}
           onClick={() => setImageModalOpen(false)}
         >
-          <div className="relative max-w-5xl max-h-[90vh]">
+          <div style={{ maxWidth: '1000px', maxHeight: '90vh' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={post.image_url}
+              src={post.media_url}
               alt="Post media full size"
-              className="max-h-[90vh] max-w-full rounded-2xl object-contain shadow-2xl border border-white/10"
+              style={{ maxHeight: '90vh', maxWidth: '100%', borderRadius: '6px', objectFit: 'contain', border: '1px solid var(--notion-border)' }}
             />
           </div>
         </div>
       )}
 
-      {/* Post Footer / Actions */}
-      <div className="pt-3 border-t border-white/5 flex items-center justify-between text-neutral-400 text-xs sm:text-sm">
-        {/* Like Button */}
+      <div style={{ borderBottom: '1px solid var(--notion-border)', marginBottom: '8px' }} />
+
+      {/* Actions */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        {/* Like */}
         <button
-          onClick={handleToggleLike}
+          onClick={(e) => {
+            e.stopPropagation()
+            handleToggleLike()
+          }}
           disabled={isLiking}
-          className={`group/like flex items-center gap-2 px-3 py-1.5 rounded-xl transition-all duration-200 ${
-            isLiked
-              ? 'text-rose-400 bg-rose-500/10 border border-rose-500/20 font-semibold'
-              : 'hover:text-rose-400 hover:bg-white/5 border border-transparent'
-          }`}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '4px 8px',
+            borderRadius: '4px',
+            border: 'none',
+            background: 'transparent',
+            cursor: 'pointer',
+            fontSize: '13px',
+            color: isLiked ? '#eb5757' : 'var(--notion-text-secondary)',
+          }}
+          onMouseEnter={e => {
+            (e.currentTarget as HTMLElement).style.background = 'var(--notion-bg-hover)';
+            if (!isLiked) (e.currentTarget as HTMLElement).style.color = 'var(--notion-text-primary)';
+          }}
+          onMouseLeave={e => {
+            (e.currentTarget as HTMLElement).style.background = 'transparent';
+            if (!isLiked) (e.currentTarget as HTMLElement).style.color = 'var(--notion-text-secondary)';
+          }}
         >
-          <Heart
-            className={`w-4 h-4 transition-transform duration-300 group-hover/like:scale-125 ${
-              isLiked ? 'fill-rose-500 text-rose-500 scale-110' : 'text-neutral-400 group-hover/like:text-rose-400'
-            }`}
-          />
+          <Heart style={{ width: '16px', height: '16px', fill: isLiked ? '#eb5757' : 'none', color: isLiked ? '#eb5757' : 'inherit' }} />
           <span>{likesCount}</span>
         </button>
 
-        {/* Share Button */}
+        {/* Comment */}
         <button
-          onClick={handleShare}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:text-indigo-400 hover:bg-white/5 border border-transparent transition-colors"
+          onClick={(e) => {
+            e.stopPropagation()
+            toggleComments()
+          }}
+          style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 8px', borderRadius: '4px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: '13px', color: showComments ? '#2383e2' : 'var(--notion-text-secondary)' }}
+          onMouseEnter={e => {
+            (e.currentTarget as HTMLElement).style.background = 'var(--notion-bg-hover)';
+            (e.currentTarget as HTMLElement).style.color = '#2383e2';
+          }}
+          onMouseLeave={e => {
+            (e.currentTarget as HTMLElement).style.background = 'transparent';
+            (e.currentTarget as HTMLElement).style.color = showComments ? '#2383e2' : 'var(--notion-text-secondary)';
+          }}
+        >
+          <MessageSquare style={{ width: '16px', height: '16px' }} />
+          <span>{commentCount}</span>
+        </button>
+
+        {/* Share */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation()
+            handleShare()
+          }}
           title="Share post link"
+          style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 8px', borderRadius: '4px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: '13px', color: copied ? 'var(--notion-green)' : 'var(--notion-text-secondary)' }}
+          onMouseEnter={e => {
+            (e.currentTarget as HTMLElement).style.background = 'var(--notion-bg-hover)';
+            if (!copied) (e.currentTarget as HTMLElement).style.color = 'var(--notion-text-primary)';
+          }}
+          onMouseLeave={e => {
+            (e.currentTarget as HTMLElement).style.background = 'transparent';
+            if (!copied) (e.currentTarget as HTMLElement).style.color = 'var(--notion-text-secondary)';
+          }}
         >
           {copied ? (
             <>
-              <Check className="w-4 h-4 text-emerald-400" />
-              <span className="text-emerald-400 font-medium">Link Copied!</span>
+              <Check style={{ width: '16px', height: '16px' }} />
+              <span>Copied!</span>
             </>
           ) : (
             <>
-              <Share2 className="w-4 h-4" />
+              <Share2 style={{ width: '16px', height: '16px' }} />
               <span>Share</span>
             </>
           )}
         </button>
       </div>
+
+      {/* Inline Comments */}
+      {showComments && (
+        <div style={{ marginTop: '16px', borderTop: '1px solid #e9e9e7', paddingTop: '16px' }}>
+          {/* Reply Composer */}
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', marginBottom: '16px' }}>
+            <div
+              style={{
+                width: '32px', height: '32px', borderRadius: '50%',
+                background: 'rgba(35, 131, 226, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '12px', fontWeight: 600, color: '#2383e2', flexShrink: 0, overflow: 'hidden'
+              }}
+            >
+              {currentUserProfile?.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={currentUserProfile.avatar_url} alt="You" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                (currentUserProfile?.full_name || 'U')[0].toUpperCase()
+              )}
+            </div>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <textarea
+                value={replyContent}
+                onChange={e => {
+                  setReplyContent(e.target.value)
+                  e.target.style.height = 'auto'
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 150)}px`
+                }}
+                placeholder="Post your reply"
+                rows={1}
+                style={{
+                  width: '100%', border: 'none', background: 'transparent', resize: 'none',
+                  fontSize: '15px', color: '#37352f', outline: 'none', padding: '8px 0', fontFamily: 'inherit'
+                }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  onClick={submitReply}
+                  disabled={!replyContent.trim() || isReplying}
+                  style={{
+                    padding: '6px 16px', background: !replyContent.trim() || isReplying ? '#a5d0f5' : '#2383e2', color: '#fff',
+                    borderRadius: '9999px', border: 'none', fontSize: '14px', fontWeight: 700, cursor: !replyContent.trim() || isReplying ? 'not-allowed' : 'pointer',
+                    display: 'flex', alignItems: 'center', gap: '6px'
+                  }}
+                  onMouseEnter={e => { if (replyContent.trim() && !isReplying) (e.currentTarget as HTMLElement).style.background = '#1a75d1' }}
+                  onMouseLeave={e => { if (replyContent.trim() && !isReplying) (e.currentTarget as HTMLElement).style.background = '#2383e2' }}
+                >
+                  {isReplying && <Loader2 style={{ width: '14px', height: '14px', animation: 'spin 1s linear infinite' }} />}
+                  Reply
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Comments List */}
+          {loadingComments ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '16px' }}>
+              <Loader2 style={{ width: '20px', height: '20px', animation: 'spin 1s linear infinite', color: 'var(--notion-text-tertiary)' }} />
+            </div>
+          ) : comments.length === 0 ? (
+            <div style={{ textAlign: 'center', color: 'var(--notion-text-tertiary)', fontSize: '14px', padding: '16px 0' }}>
+              No replies yet
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {comments.map(comment => {
+                const cAuthor = comment.author
+                const cAuthorName = cAuthor?.full_name || 'Student'
+                return (
+                  <div key={comment.id} style={{ display: 'flex', gap: '10px' }}>
+                    <div
+                      style={{
+                        width: '32px', height: '32px', borderRadius: '50%', background: 'var(--notion-blue-light)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, color: 'var(--notion-blue)', flexShrink: 0, overflow: 'hidden'
+                      }}
+                    >
+                      {cAuthor?.avatar_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={cAuthor.avatar_url} alt={cAuthorName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ) : (
+                        cAuthorName.substring(0, 2).toUpperCase()
+                      )}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <span style={{ fontWeight: 600, fontSize: '14px', color: '#37352f', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cAuthorName}</span>
+                          <time style={{ fontSize: '12px', color: '#787774', whiteSpace: 'nowrap' }}>· {formatShortTime(comment.created_at)}</time>
+                        </div>
+                        {comment.user_id === currentUserId && (
+                          <div style={{ position: 'relative' }}>
+                            <button
+                              onClick={() => setCommentToDelete(commentToDelete === comment.id ? null : comment.id)}
+                              title="Delete comment"
+                              style={{
+                                padding: '4px', borderRadius: '9999px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--notion-text-tertiary)', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                              }}
+                              onMouseEnter={e => {
+                                (e.currentTarget as HTMLElement).style.color = 'var(--notion-text-primary)';
+                                (e.currentTarget as HTMLElement).style.background = 'rgba(0,0,0,0.04)';
+                              }}
+                              onMouseLeave={e => {
+                                (e.currentTarget as HTMLElement).style.color = 'var(--notion-text-tertiary)';
+                                (e.currentTarget as HTMLElement).style.background = 'transparent';
+                              }}
+                            >
+                              <Trash2 style={{ width: '14px', height: '14px' }} />
+                            </button>
+                            {commentToDelete === comment.id && (
+                              <div style={{ position: 'absolute', top: '100%', right: '0', marginTop: '4px', background: '#fff', border: '1px solid var(--notion-border)', borderRadius: '6px', padding: '4px', minWidth: '120px', zIndex: 10, boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
+                                <button
+                                  onClick={() => handleDeleteComment(comment.id)}
+                                  disabled={isDeletingComment === comment.id}
+                                  style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '6px 8px', background: 'transparent', color: 'var(--notion-red)', border: 'none', borderRadius: '4px', fontSize: '13px', cursor: 'pointer', textAlign: 'left' }}
+                                  onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'var(--notion-bg-hover)'}
+                                  onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
+                                >
+                                  {isDeletingComment === comment.id ? <Loader2 style={{ width: '14px', height: '14px', animation: 'spin 1s linear infinite' }} /> : <Trash2 style={{ width: '14px', height: '14px' }} />}
+                                  <span>Delete</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '15px', color: '#37352f', marginTop: '2px', lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                        {comment.content}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </article>
   )
 }

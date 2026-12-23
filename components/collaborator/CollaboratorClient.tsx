@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useMemo } from 'react'
-import { Search, Users, Sparkles, FilterX } from 'lucide-react'
+import { Search, Users, FilterX } from 'lucide-react'
 import { Profile } from '@/lib/types'
 import { UserCard } from './UserCard'
 
@@ -15,7 +15,6 @@ export function CollaboratorClient({ initialProfiles, currentUserId }: Collabora
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedSkills, setSelectedSkills] = useState<string[]>([])
 
-  // Extract all unique skills across all profiles to generate the filter chips
   const allAvailableSkills = useMemo(() => {
     const skillsSet = new Set<string>()
     profiles.forEach(p => {
@@ -27,25 +26,23 @@ export function CollaboratorClient({ initialProfiles, currentUserId }: Collabora
   }, [profiles])
 
   const toggleSkill = (skill: string) => {
-    setSelectedSkills(prev => 
+    setSelectedSkills(prev =>
       prev.includes(skill) ? prev.filter(s => s !== skill) : [...prev, skill]
     )
   }
 
   const filteredProfiles = useMemo(() => {
     return profiles.filter(profile => {
-      // 1. Search Query Match
       const searchLower = searchQuery.toLowerCase()
       const matchesSearch = !searchQuery || (
         (profile.full_name?.toLowerCase().includes(searchLower)) ||
         (profile.branch?.toLowerCase().includes(searchLower)) ||
-        (profile.graduation_year?.toLowerCase().includes(searchLower)) ||
+        (profile.batch_year?.toLowerCase().includes(searchLower)) ||
         (profile.bio?.toLowerCase().includes(searchLower)) ||
         (profile.skills && profile.skills.some(s => s.toLowerCase().includes(searchLower)))
       )
 
-      // 2. Skill Chips Match (if any selected, profile MUST have ALL selected skills or at least ONE? Let's do ALL)
-      const matchesSkills = selectedSkills.length === 0 || selectedSkills.every(skill => 
+      const matchesSkills = selectedSkills.length === 0 || selectedSkills.every(skill =>
         profile.skills && profile.skills.includes(skill)
       )
 
@@ -53,109 +50,104 @@ export function CollaboratorClient({ initialProfiles, currentUserId }: Collabora
     })
   }, [profiles, searchQuery, selectedSkills])
 
-  // Handle empty state gracefully
   if (profiles.length === 0) {
     return (
-      <div className="bg-neutral-900/30 backdrop-blur-xl border border-white/10 rounded-2xl p-12 text-center space-y-4 shadow-xl">
-        <div className="w-16 h-16 mx-auto rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shadow-lg">
-          <Users className="w-8 h-8" />
-        </div>
-        <div className="max-w-md mx-auto">
-          <h3 className="text-xl font-bold text-white">No students yet</h3>
-          <p className="text-neutral-400 text-sm mt-2 leading-relaxed">
-            The collaborator directory is currently empty. As more verified VIT students join the platform, they will appear here!
-          </p>
-          <div className="mt-6">
-            <button
-              onClick={() => {
-                navigator.clipboard.writeText(window.location.origin)
-                alert('App link copied to clipboard!')
-              }}
-              className="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold shadow-lg shadow-blue-600/20 transition-all"
-            >
-              <Sparkles className="w-4 h-4" />
-              Invite Friends
-            </button>
-          </div>
-        </div>
+      <div style={{ textAlign: 'center', padding: '64px 0' }}>
+        <Users style={{ width: '32px', height: '32px', color: 'var(--notion-text-tertiary)', marginBottom: '12px', display: 'inline-block' }} />
+        <h3 style={{ fontSize: '16px', fontWeight: 500, color: 'var(--notion-text-primary)', margin: '0 0 6px' }}>No students yet</h3>
+        <p style={{ fontSize: '14px', color: 'var(--notion-text-secondary)', maxWidth: '400px', margin: '0 auto' }}>
+          As more verified VIT students join, they will appear here.
+        </p>
       </div>
     )
   }
 
   return (
-    <div className="space-y-6">
-      {/* Filters & Search Header */}
-      <div className="bg-neutral-900/40 backdrop-blur-xl border border-white/10 rounded-3xl p-5 shadow-xl space-y-5">
-        
-        {/* Search Bar */}
-        <div className="relative w-full">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-            <Search className="h-5 w-5 text-neutral-500" />
-          </div>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, branch, graduation year, or skills..."
-            className="block w-full pl-11 pr-4 py-3.5 border border-white/10 rounded-2xl leading-5 bg-neutral-950 text-white placeholder-neutral-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors text-sm sm:text-base"
-          />
-        </div>
-
-        {/* Skill Chips */}
-        {allAvailableSkills.length > 0 && (
-          <div className="pt-2">
-            <h4 className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-3 flex items-center gap-2">
-              Filter by Skills
-              {selectedSkills.length > 0 && (
-                <button 
-                  onClick={() => setSelectedSkills([])}
-                  className="inline-flex items-center gap-1 text-[10px] text-red-400 hover:text-red-300 transition-colors ml-2 bg-red-500/10 px-2 py-0.5 rounded-full"
-                >
-                  <FilterX className="w-3 h-3" /> Clear
-                </button>
-              )}
-            </h4>
-            <div className="flex flex-wrap gap-2">
-              {allAvailableSkills.map(skill => {
-                const isSelected = selectedSkills.includes(skill)
-                return (
-                  <button
-                    key={skill}
-                    onClick={() => toggleSkill(skill)}
-                    className={`px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all ${
-                      isSelected 
-                        ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/25 border border-indigo-400/30' 
-                        : 'bg-white/5 text-neutral-300 hover:bg-white/10 border border-white/10'
-                    }`}
-                  >
-                    {skill}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
+    <div>
+      {/* Search Bar */}
+      <div style={{ position: 'relative', marginBottom: '16px' }}>
+        <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', width: '15px', height: '15px', color: 'var(--notion-text-tertiary)' }} />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={e => setSearchQuery(e.target.value)}
+          placeholder="Search by name, branch, year, or skills..."
+          style={{
+            width: '100%',
+            paddingLeft: '36px',
+            paddingRight: '12px',
+            paddingTop: '9px',
+            paddingBottom: '9px',
+            border: '1px solid var(--notion-border-strong)',
+            borderRadius: '6px',
+            fontSize: '14px',
+            color: 'var(--notion-text-primary)',
+            background: '#fff',
+            outline: 'none',
+          }}
+        />
       </div>
 
-      {/* Grid of Users */}
+      {/* Skill Chips */}
+      {allAvailableSkills.length > 0 && (
+        <div style={{ marginBottom: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--notion-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Filter by Skills
+            </span>
+            {selectedSkills.length > 0 && (
+              <button
+                onClick={() => setSelectedSkills([])}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--notion-red)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              >
+                <FilterX style={{ width: '12px', height: '12px' }} />
+                Clear
+              </button>
+            )}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            {allAvailableSkills.map(skill => {
+              const isSelected = selectedSkills.includes(skill)
+              return (
+                <button
+                  key={skill}
+                  onClick={() => toggleSkill(skill)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '99px',
+                    border: isSelected ? '1px solid var(--notion-blue)' : '1px solid var(--notion-border)',
+                    background: isSelected ? 'var(--notion-blue-light)' : 'transparent',
+                    color: isSelected ? 'var(--notion-blue)' : 'var(--notion-text-secondary)',
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {skill}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* User list */}
       {filteredProfiles.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
           {filteredProfiles.map(profile => (
-            <UserCard 
-              key={profile.id} 
-              profile={profile} 
+            <UserCard
+              key={profile.id}
+              profile={profile}
               currentUserId={currentUserId}
             />
           ))}
         </div>
       ) : (
-        <div className="bg-neutral-900/30 backdrop-blur-xl border border-white/10 rounded-2xl p-12 text-center shadow-xl">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-neutral-800 border border-neutral-700 flex items-center justify-center text-neutral-400 shadow-lg mb-4">
-            <Search className="w-8 h-8" />
-          </div>
-          <h3 className="text-lg font-semibold text-white">No matches found</h3>
-          <p className="text-neutral-400 text-sm mt-1">
-            Try adjusting your search query or removing some skill filters.
+        <div style={{ textAlign: 'center', padding: '64px 0' }}>
+          <Search style={{ width: '32px', height: '32px', color: 'var(--notion-text-tertiary)', marginBottom: '12px', display: 'inline-block' }} />
+          <h3 style={{ fontSize: '16px', fontWeight: 500, color: 'var(--notion-text-primary)', margin: '0 0 6px' }}>No matches found</h3>
+          <p style={{ fontSize: '14px', color: 'var(--notion-text-secondary)', margin: 0 }}>
+            Try adjusting your search or removing some skill filters.
           </p>
         </div>
       )}

@@ -1,10 +1,11 @@
 'use client'
 
-import React, { useState, useMemo } from 'react'
-import { Search, FolderOpen, BookOpen, Plus } from 'lucide-react'
-import { AcademicNoteWithAuthor } from '@/lib/types'
+import React, { useState, useMemo, useEffect } from 'react'
+import { Search, BookOpen, Plus, X } from 'lucide-react'
+import { AcademicNoteWithAuthor, Tag } from '@/lib/types'
 import { NoteCard } from './NoteCard'
 import { UploadNoteModal } from './UploadNoteModal'
+import { createClient } from '@/lib/supabase/client'
 
 interface NotesClientProps {
   initialNotes: AcademicNoteWithAuthor[]
@@ -12,157 +13,220 @@ interface NotesClientProps {
 }
 
 export function NotesClient({ initialNotes, currentUserId }: NotesClientProps) {
+  const supabase = createClient()
   const [notes, setNotes] = useState<AcademicNoteWithAuthor[]>(initialNotes)
   const [searchQuery, setSearchQuery] = useState('')
+  const [selectedSemester, setSelectedSemester] = useState('All')
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
+  const [availableTags, setAvailableTags] = useState<Tag[]>([])
   const [isModalOpen, setIsModalOpen] = useState(false)
+  React.useEffect(() => {
+  setNotes(initialNotes)
+}, [initialNotes])
+  const [expandedNoteId, setExpandedNoteId] = useState<string | null>(null)
 
-  // Filter notes based on search query
+  useEffect(() => {
+    supabase.from('tags').select('*').order('name').then(({ data }) => {
+      if (data) setAvailableTags(data)
+    })
+  }, [supabase])
+
   const filteredNotes = useMemo(() => {
     return notes.filter(note => {
       const q = searchQuery.toLowerCase()
-      return (
+      const matchesSearch = (
         note.title.toLowerCase().includes(q) ||
         note.subject.toLowerCase().includes(q) ||
         note.course.toLowerCase().includes(q) ||
         (note.description && note.description.toLowerCase().includes(q))
       )
-    })
-  }, [notes, searchQuery])
+      const matchesSemester = selectedSemester === 'All' || note.semester === selectedSemester
+      
+      const matchesTags = selectedTagIds.length === 0 || selectedTagIds.every(id => 
+        note.note_tags?.some(nt => nt.tag.id === id)
+      )
 
-  // Group filtered notes by subject
-  const groupedNotes = useMemo(() => {
-    const groups: Record<string, AcademicNoteWithAuthor[]> = {}
-    filteredNotes.forEach(note => {
-      const subject = note.subject
-      if (!groups[subject]) {
-        groups[subject] = []
-      }
-      groups[subject].push(note)
+      return matchesSearch && matchesSemester && matchesTags
     })
-    return groups
-  }, [filteredNotes])
+  }, [notes, searchQuery, selectedSemester, selectedTagIds])
 
   const handleDeleteSuccess = (id: string) => {
     setNotes(prev => prev.filter(n => n.id !== id))
   }
 
-  // Handle empty state across the entire module
   if (notes.length === 0 && !searchQuery) {
     return (
-      <div className="space-y-6">
-        <div className="flex justify-end">
+      <div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '24px' }}>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-semibold shadow-lg shadow-indigo-600/20 transition-all"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', background: 'var(--notion-blue)', color: '#fff', fontWeight: 500, fontSize: '14px', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
           >
-            <Plus className="w-4 h-4" />
+            <Plus style={{ width: '15px', height: '15px' }} />
             Upload Resource
           </button>
         </div>
 
-        <div className="bg-neutral-900/30 backdrop-blur-xl border border-white/10 rounded-2xl p-12 text-center space-y-4 shadow-xl">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shadow-lg">
-            <BookOpen className="w-8 h-8" />
-          </div>
-          <div className="max-w-md mx-auto">
-            <h3 className="text-xl font-bold text-white">No resources yet</h3>
-            <p className="text-neutral-400 text-sm mt-2 leading-relaxed">
-              The academic repository is currently empty. Be the first to share your notes, study guides, or previous year question papers to help your peers!
-            </p>
-            <div className="mt-6">
-              <button
-                onClick={() => setIsModalOpen(true)}
-                className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-semibold shadow-lg shadow-indigo-600/20 transition-all"
-              >
-                <Plus className="w-4 h-4" />
-                Upload First Resource
-              </button>
-            </div>
-          </div>
+        <div style={{ textAlign: 'center', padding: '64px 0' }}>
+          <BookOpen style={{ width: '32px', height: '32px', color: 'var(--notion-text-tertiary)', marginBottom: '12px', display: 'inline-block' }} />
+          <h3 style={{ fontSize: '16px', fontWeight: 500, color: 'var(--notion-text-primary)', margin: '0 0 6px' }}>No resources yet</h3>
+          <p style={{ fontSize: '14px', color: 'var(--notion-text-secondary)', maxWidth: '400px', margin: '0 auto 16px' }}>
+            Share notes, study guides, or previous year question papers with your campus.
+          </p>
+          <button
+            onClick={() => setIsModalOpen(true)}
+            style={{ padding: '6px 12px', background: 'var(--notion-blue)', color: '#fff', fontWeight: 500, fontSize: '14px', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
+          >
+            Upload First Resource
+          </button>
         </div>
 
-        <UploadNoteModal 
-          isOpen={isModalOpen} 
-          onClose={() => setIsModalOpen(false)} 
-          userId={currentUserId}
-        />
+        <UploadNoteModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} userId={currentUserId} />
       </div>
     )
   }
 
   return (
-    <div className="space-y-8">
+    <div>
       {/* Search & Actions Bar */}
-      <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-neutral-900/40 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-xl">
-        
-        {/* Search */}
-        <div className="relative w-full md:w-96">
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Search className="h-4 w-4 text-neutral-500" />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {/* Styled Search Bar */}
+          <div style={{ position: 'relative', flex: 1 }}>
+            <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', width: '16px', height: '16px', color: '#787774' }} />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search notes by title, course, or subject"
+              style={{
+                width: '100%',
+                padding: '8px 32px 8px 36px',
+                border: '1px solid #d8d8d5',
+                borderRadius: '6px',
+                fontSize: '14px',
+                color: '#37352f',
+                background: '#fff',
+                outline: 'none',
+                transition: 'border-color 0.2s',
+              }}
+              onFocus={e => (e.currentTarget.style.borderColor = '#2383e2')}
+              onBlur={e => (e.currentTarget.style.borderColor = '#d8d8d5')}
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                style={{
+                  position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', padding: '4px', background: 'transparent', border: 'none', cursor: 'pointer', color: '#787774', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%'
+                }}
+                onMouseEnter={e => (e.currentTarget.style.color = '#37352f')}
+                onMouseLeave={e => (e.currentTarget.style.color = '#787774')}
+              >
+                <X style={{ width: '14px', height: '14px' }} />
+              </button>
+            )}
           </div>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search title, course, or subject..."
-            className="block w-full pl-10 pr-3 py-2.5 border border-white/10 rounded-xl leading-5 bg-neutral-950 text-white placeholder-neutral-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors sm:text-sm"
-          />
+
+          <button
+            onClick={() => setIsModalOpen(true)}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 16px', background: '#2383e2', color: '#fff', fontWeight: 600, fontSize: '14px', border: 'none', borderRadius: '6px', cursor: 'pointer', flexShrink: 0, transition: 'background 0.2s' }}
+            onMouseEnter={e => (e.currentTarget.style.background = '#1a75d1')}
+            onMouseLeave={e => (e.currentTarget.style.background = '#2383e2')}
+          >
+            <Plus style={{ width: '16px', height: '16px' }} />
+            Upload Resource
+          </button>
         </div>
 
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-semibold shadow-lg shadow-indigo-600/20 transition-all shrink-0 w-full md:w-auto justify-center"
-        >
-          <Plus className="w-4 h-4" />
-          Upload Resource
-        </button>
+        {/* Semester Filter Tabs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', borderBottom: '1px solid #d8d8d5', overflowX: 'auto', scrollbarWidth: 'none' }}>
+          {['All', '1', '2', '3', '4', '5', '6', '7', '8'].map(sem => (
+            <button
+              key={sem}
+              onClick={() => setSelectedSemester(sem)}
+              style={{
+                padding: '8px 4px',
+                background: 'transparent',
+                border: 'none',
+                borderBottom: selectedSemester === sem ? '2px solid #37352f' : '2px solid transparent',
+                color: selectedSemester === sem ? '#37352f' : '#787774',
+                fontWeight: selectedSemester === sem ? 600 : 400,
+                fontSize: '14px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                transition: 'color 0.2s'
+              }}
+              onMouseEnter={e => { if (selectedSemester !== sem) e.currentTarget.style.color = '#37352f' }}
+              onMouseLeave={e => { if (selectedSemester !== sem) e.currentTarget.style.color = '#787774' }}
+            >
+              {sem === 'All' ? 'All' : `Semester ${sem}`}
+            </button>
+          ))}
+        </div>
+
+        {/* Tag Chips */}
+        {availableTags.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
+            {availableTags.map(tag => {
+              const isSelected = selectedTagIds.includes(tag.id)
+              return (
+                <button
+                  key={tag.id}
+                  onClick={() => setSelectedTagIds(prev => isSelected ? prev.filter(id => id !== tag.id) : [...prev, tag.id])}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    border: isSelected ? `1px solid ${tag.color}` : '1px solid #d8d8d5',
+                    background: isSelected ? `${tag.color}26` : 'transparent',
+                    color: isSelected ? tag.color : '#787774',
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  {tag.name}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Grouped Notes View */}
-      {Object.keys(groupedNotes).length > 0 ? (
-        <div className="space-y-8">
-          {Object.entries(groupedNotes)
-            .sort(([subjectA], [subjectB]) => subjectA.localeCompare(subjectB))
-            .map(([subject, subjectNotes]) => (
-            <div key={subject} className="space-y-4">
-              <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                <FolderOpen className="w-5 h-5 text-indigo-400" />
-                <h2 className="text-xl font-bold text-white uppercase tracking-wider">{subject}</h2>
-                <span className="ml-2 px-2 py-0.5 bg-white/10 rounded-md text-xs font-semibold text-neutral-300">
-                  {subjectNotes.length}
-                </span>
-              </div>
-              
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-2">
-                {subjectNotes.map(note => (
-                  <NoteCard 
-                    key={note.id} 
-                    note={note} 
-                    currentUserId={currentUserId}
-                    onDeleteSuccess={handleDeleteSuccess}
-                  />
-                ))}
-              </div>
-            </div>
+      {/* Flat Notes List View */}
+      {filteredNotes.length > 0 ? (
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          {filteredNotes.map(note => (
+            <NoteCard
+              key={note.id}
+              note={note}
+              currentUserId={currentUserId}
+              onDeleteSuccess={handleDeleteSuccess}
+              isExpanded={expandedNoteId === note.id}
+              onToggleExpand={() => setExpandedNoteId(prev => prev === note.id ? null : note.id)}
+            />
           ))}
         </div>
       ) : (
-        <div className="bg-neutral-900/30 backdrop-blur-xl border border-white/10 rounded-2xl p-12 text-center shadow-xl">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-neutral-800 border border-neutral-700 flex items-center justify-center text-neutral-400 shadow-lg mb-4">
-            <Search className="w-8 h-8" />
-          </div>
-          <h3 className="text-lg font-semibold text-white">No matches found</h3>
-          <p className="text-neutral-400 text-sm mt-1">
-            We couldn&apos;t find any notes matching &quot;{searchQuery}&quot;.
-          </p>
+        <div style={{ textAlign: 'center', padding: '64px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <Search style={{ width: '32px', height: '32px', color: '#9b9a97', marginBottom: '16px' }} />
+          <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#37352f', margin: '0 0 6px' }}>No notes match your filters</h3>
+          <button
+            onClick={() => {
+              setSearchQuery('')
+              setSelectedSemester('All')
+              setSelectedTagIds([])
+            }}
+            style={{ marginTop: '16px', padding: '6px 12px', background: 'transparent', border: '1px solid #d8d8d5', borderRadius: '6px', fontSize: '13px', fontWeight: 500, color: '#37352f', cursor: 'pointer' }}
+            onMouseEnter={e => (e.currentTarget.style.background = '#f7f7f5')}
+            onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+          >
+            Clear filters
+          </button>
         </div>
       )}
 
-      <UploadNoteModal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
-        userId={currentUserId}
-      />
+      <UploadNoteModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} userId={currentUserId} />
     </div>
   )
 }
